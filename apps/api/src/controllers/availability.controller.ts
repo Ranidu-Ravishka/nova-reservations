@@ -24,6 +24,11 @@ export const checkAvailability = async (req: Request, res: Response) => {
 	) {
 		return res.status(400).json({ message: "Invalid date range" });
 	}
+	const today = new Date();
+	today.setUTCHours(0, 0, 0, 0);
+	if (checkInDate < today) {
+		return res.status(400).json({ message: "Check-in cannot be in the past" });
+	}
 
 	const room = await Room.findById(roomTypeId);
 	if (!room || !room.isActive) {

@@ -1,157 +1,209 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Quote, Star } from "lucide-react";
-import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
-const testimonials = [
-	{
-		id: 1,
-		name: "Sarah Mitchell",
-		location: "London, UK",
-		rating: 5,
-		text: "An absolutely stunning experience. The attention to detail at Nova Colombo was impeccable. From the moment we arrived, we felt like royalty. Will definitely be returning.",
-		hotel: "Nova Colombo",
-		image: "/elegant-professional-woman.png",
-	},
-	{
-		id: 2,
-		name: "James Anderson",
-		location: "Sydney, Australia",
-		rating: 5,
-		text: "Nova Kandy exceeded all expectations. The views of the mountains, the service, the food - everything was world-class. A truly unforgettable retreat.",
-		hotel: "Nova Kandy",
-		image: "/professional-man-portrait-business.png",
-	},
-	{
-		id: 3,
-		name: "Maria Garcia",
-		location: "Barcelona, Spain",
-		rating: 5,
-		text: "The beachfront property in Galle is breathtaking. We spent a week and didn't want to leave. The colonial charm combined with modern luxury is perfect.",
-		hotel: "Nova Galle",
-		image: "/elegant-woman-portrait-mediterranean.jpg",
-	},
-];
+interface Review {
+	_id: string;
+	userId?: { name?: string } | string;
+	hotelId: string;
+	rating: number;
+	comment?: string;
+}
+
+interface Hotel {
+	_id: string;
+	name: string;
+}
 
 export default function TestimonialsSection() {
+	const reduceMotion = useReducedMotion();
+	const [reviews, setReviews] = useState<Review[]>([]);
+	const [hotelNames, setHotelNames] = useState<Record<string, string>>({});
 	const [currentIndex, setCurrentIndex] = useState(0);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState<string | null>(null);
 
-	const next = () => {
-		setCurrentIndex((prev) => (prev + 1) % testimonials.length);
-	};
+	useEffect(() => {
+		let cancelled = false;
 
-	const prev = () => {
+		Promise.all([
+			fetch("/api/reviews", { cache: "no-store" }),
+			fetch("/api/hotels", { cache: "no-store" }),
+		])
+			.then(async ([reviewResponse, hotelResponse]) => {
+				if (!reviewResponse.ok || !hotelResponse.ok) {
+					throw new Error("Guest stories are temporarily unavailable.");
+				}
+				return Promise.all([
+					reviewResponse.json() as Promise<Review[]>,
+					hotelResponse.json() as Promise<Hotel[]>,
+				]);
+			})
+			.then(([reviewData, hotels]) => {
+				if (cancelled) return;
+				setReviews(reviewData);
+				setHotelNames(
+					Object.fromEntries(hotels.map((hotel) => [hotel._id, hotel.name])),
+				);
+			})
+			.catch((cause: unknown) => {
+				if (!cancelled) {
+					setError(
+						cause instanceof Error
+							? cause.message
+							: "Guest stories are temporarily unavailable.",
+					);
+				}
+			})
+			.finally(() => {
+				if (!cancelled) setLoading(false);
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	useEffect(() => {
+		if (currentIndex >= reviews.length) setCurrentIndex(0);
+	}, [currentIndex, reviews.length]);
+
+	const move = (direction: -1 | 1) => {
 		setCurrentIndex(
-			(prev) => (prev - 1 + testimonials.length) % testimonials.length,
+			(index) => (index + direction + reviews.length) % reviews.length,
 		);
 	};
 
+	const review = reviews[currentIndex];
+	const reviewer =
+		typeof review?.userId === "object" ? review.userId?.name : undefined;
+	const initials =
+		reviewer
+			?.trim()
+			.split(/\s+/)
+			.map((part) => part[0])
+			.slice(0, 2)
+			.join("")
+			.toUpperCase() || "G";
+
 	return (
-		<section className="py-24 bg-cream">
-			<div className="mx-auto max-w-7xl px-6 lg:px-8">
-				{/* Section Header */}
-				<motion.div
-					initial={{ opacity: 0, y: 20 }}
-					whileInView={{ opacity: 1, y: 0 }}
-					viewport={{ once: true }}
-					transition={{ duration: 0.6 }}
-					className="text-center mb-16"
-				>
-					<span className="text-gold text-sm tracking-[0.3em] uppercase font-medium">
-						Guest Stories
-					</span>
-					<h2 className="mt-4 text-4xl md:text-5xl font-serif font-semibold text-charcoal text-balance">
-						What Our Guests Say
+		<section
+			className="bg-cream py-20 sm:py-28"
+			aria-labelledby="guest-stories"
+		>
+			<div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
+				<div className="mx-auto max-w-2xl text-center">
+					<p className="text-sm font-semibold uppercase tracking-[0.2em] text-gold">
+						Guest stories
+					</p>
+					<h2
+						id="guest-stories"
+						className="mt-4 font-serif text-4xl text-charcoal text-balance sm:text-5xl"
+					>
+						Experiences, in their own words.
 					</h2>
-				</motion.div>
+				</div>
 
-				{/* Testimonial Carousel */}
-				<div className="relative max-w-4xl mx-auto">
-					<AnimatePresence mode="wait">
-						<motion.div
-							key={currentIndex}
-							initial={{ opacity: 0, y: 20 }}
-							animate={{ opacity: 1, y: 0 }}
-							exit={{ opacity: 0, y: -20 }}
-							transition={{ duration: 0.4 }}
-							className="bg-card rounded-2xl p-8 md:p-12 shadow-sm"
-						>
-							<Quote className="w-12 h-12 text-gold/30 mb-6" />
-
-							{/* Rating */}
-							<div className="flex gap-1 mb-6">
-								{Array.from(
-									{ length: testimonials[currentIndex]?.rating ?? 0 },
-									(_, n) => n + 1,
-								).map((starNumber) => (
-									<Star
-										key={`${testimonials[currentIndex]?.id ?? "testimonial"}-star-${starNumber}`}
-										className="w-5 h-5 fill-gold text-gold"
-									/>
-								))}
-							</div>
-
-							{/* Text */}
-							<p className="text-xl md:text-2xl text-charcoal/80 font-light leading-relaxed mb-8">
-								&ldquo;{testimonials[currentIndex]?.text}&rdquo;
-							</p>
-
-							{/* Author */}
-							<div className="flex items-center gap-4">
-								<Image
-									src={testimonials[currentIndex]?.image || "/placeholder.svg"}
-									alt={testimonials[currentIndex]?.name ?? "Guest photo"}
-									width={56}
-									height={56}
-									className="w-14 h-14 rounded-full object-cover"
-								/>
-								<div>
-									<h4 className="font-medium text-charcoal">
-										{testimonials[currentIndex]?.name}
-									</h4>
-									<p className="text-sm text-charcoal/60">
-										{testimonials[currentIndex]?.location} ·{" "}
-										{testimonials[currentIndex]?.hotel}
-									</p>
-								</div>
-							</div>
-						</motion.div>
-					</AnimatePresence>
-
-					{/* Navigation */}
-					<div className="flex justify-center gap-4 mt-8">
-						<Button
-							variant="outline"
-							size="icon"
-							onClick={prev}
-							className="rounded-full border-charcoal/20 hover:border-gold hover:text-gold bg-transparent"
-						>
-							<ChevronLeft className="w-5 h-5" />
-						</Button>
-						<div className="flex items-center gap-2">
-							{testimonials.map((testimonial, index) => (
-								<button
-									type="button"
-									key={testimonial.id}
-									onClick={() => setCurrentIndex(index)}
-									className={`w-2 h-2 rounded-full transition-all ${
-										index === currentIndex ? "bg-gold w-6" : "bg-charcoal/20"
-									}`}
-								/>
-							))}
+				<div className="mx-auto mt-10 max-w-4xl">
+					{loading ? (
+						<div className="min-h-64 animate-pulse rounded-3xl border border-charcoal/10 bg-white">
+							<span className="sr-only">Loading guest stories</span>
 						</div>
-						<Button
-							variant="outline"
-							size="icon"
-							onClick={next}
-							className="rounded-full border-charcoal/20 hover:border-gold hover:text-gold bg-transparent"
-						>
-							<ChevronRight className="w-5 h-5" />
-						</Button>
-					</div>
+					) : error ? (
+						<output className="rounded-3xl border border-charcoal/10 bg-white p-8 text-center text-muted-foreground">
+							{error}
+						</output>
+					) : reviews.length === 0 ? (
+						<p className="rounded-3xl border border-charcoal/10 bg-white p-8 text-center text-muted-foreground">
+							Guest reviews will appear here once visitors share their
+							experiences.
+						</p>
+					) : (
+						<div className="rounded-3xl border border-charcoal/10 bg-white p-7 shadow-sm sm:p-12">
+							<AnimatePresence mode="wait">
+								<motion.article
+									key={review?._id}
+									initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+									animate={{ opacity: 1, y: 0 }}
+									exit={reduceMotion ? undefined : { opacity: 0, y: -12 }}
+									transition={{ duration: reduceMotion ? 0 : 0.25 }}
+									aria-live="polite"
+								>
+									<Quote aria-hidden="true" className="h-9 w-9 text-gold/35" />
+									<div aria-hidden="true" className="mt-5 flex gap-1">
+										{Array.from(
+											{ length: Math.max(0, Math.min(review?.rating ?? 0, 5)) },
+											(_, index) => (
+												<Star
+													key={`review-star-${index + 1}`}
+													aria-hidden="true"
+													className="h-4 w-4 fill-amber text-amber"
+												/>
+											),
+										)}
+									</div>
+									<span className="sr-only">
+										{review?.rating ?? 0} out of 5 stars
+									</span>
+									{review?.comment ? (
+										<blockquote className="mt-5 font-serif text-2xl leading-relaxed text-charcoal sm:text-3xl">
+											&ldquo;{review.comment}&rdquo;
+										</blockquote>
+									) : (
+										<p className="mt-5 text-muted-foreground">
+											Guest rating shared for this property.
+										</p>
+									)}
+									<div className="mt-8 flex items-center gap-3">
+										<span
+											aria-hidden="true"
+											className="grid h-11 w-11 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
+										>
+											{initials}
+										</span>
+										<div>
+											<p className="font-medium text-charcoal">
+												{reviewer || "Guest"}
+											</p>
+											<p className="text-sm text-muted-foreground">
+												{hotelNames[review?.hotelId ?? ""] || "Nova property"}
+											</p>
+										</div>
+									</div>
+								</motion.article>
+							</AnimatePresence>
+							{reviews.length > 1 ? (
+								<div className="mt-8 flex items-center justify-between border-t border-border pt-5">
+									<p className="text-sm text-muted-foreground">
+										{currentIndex + 1} of {reviews.length}
+									</p>
+									<div className="flex gap-2">
+										<Button
+											type="button"
+											variant="outline"
+											size="icon"
+											onClick={() => move(-1)}
+											aria-label="Previous guest review"
+										>
+											<ChevronLeft aria-hidden="true" className="h-4 w-4" />
+										</Button>
+										<Button
+											type="button"
+											variant="outline"
+											size="icon"
+											onClick={() => move(1)}
+											aria-label="Next guest review"
+										>
+											<ChevronRight aria-hidden="true" className="h-4 w-4" />
+										</Button>
+									</div>
+								</div>
+							) : null}
+						</div>
+					)}
 				</div>
 			</div>
 		</section>

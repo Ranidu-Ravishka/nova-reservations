@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronDown, LogOut, Menu, User } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -15,6 +14,7 @@ import {
 	Sheet,
 	SheetClose,
 	SheetContent,
+	SheetDescription,
 	SheetHeader,
 	SheetTitle,
 	SheetTrigger,
@@ -51,7 +51,6 @@ const LOADING_SKELETON_KEYS = [
 /* ---------------- COMPONENT ---------------- */
 
 export function Header() {
-	const [isScrolled, setIsScrolled] = useState(false);
 	const [hotels, setHotels] = useState<Hotel[]>([]);
 	const [hotelsLoading, setHotelsLoading] = useState(true);
 	const [user, setUser] = useState<UserType | null>(null);
@@ -63,14 +62,6 @@ export function Header() {
 		const initial = user?.name?.trim()?.[0];
 		return initial ? initial.toUpperCase() : "U";
 	}, [user]);
-
-	/* ---------------- SCROLL EFFECT ---------------- */
-
-	useEffect(() => {
-		const onScroll = () => setIsScrolled(window.scrollY > 50);
-		window.addEventListener("scroll", onScroll);
-		return () => window.removeEventListener("scroll", onScroll);
-	}, []);
 
 	/* ---------------- LOAD USER ---------------- */
 
@@ -123,8 +114,8 @@ export function Header() {
 	};
 
 	const linkBase =
-		"text-sm font-medium text-ivory/80 transition-colors hover:text-ivory";
-	const linkActive = "text-ivory";
+		"text-sm font-medium text-charcoal/75 transition-colors hover:text-gold";
+	const linkActive = "text-gold";
 
 	const isActive = (href: string) => {
 		if (href === "/") return pathname === "/";
@@ -135,32 +126,20 @@ export function Header() {
 		`${linkBase} ${isActive(href) ? linkActive : ""}`.trim();
 
 	return (
-		<header
-			className={
-				"fixed inset-x-0 top-0 z-50 transition-all duration-300 " +
-				(isScrolled
-					? "bg-charcoal/90 backdrop-blur-xl border-b border-white/10 shadow-lg shadow-black/20"
-					: "bg-transparent shadow-none")
-			}
-		>
+		<header className="fixed inset-x-0 top-0 z-50 border-b border-charcoal/10 bg-cream/95 shadow-sm backdrop-blur-xl">
 			<div className="mx-auto max-w-7xl px-6 lg:px-8">
 				<div className="flex h-20 items-center justify-between gap-4">
-					{/* Brand */}
 					<Link
 						href="/"
 						aria-label="NOVA Home"
-						className="flex items-center gap-3"
+						className="flex flex-col leading-none"
 					>
-						<Image
-							src={
-								"https://drive.google.com/uc?export=view&id=157D1c8TFTpM1ivRzzrCvkvAiFVpxdiIb"
-							}
-							alt="NOVA logo"
-							width={132}
-							height={36}
-							priority
-							className="h-9 w-auto"
-						/>
+						<span className="font-serif text-xl font-semibold tracking-[0.2em] text-charcoal">
+							NOVA
+						</span>
+						<span className="mt-1 text-[9px] font-medium uppercase tracking-[0.24em] text-muted-foreground">
+							Reservations
+						</span>
 					</Link>
 
 					{/* Desktop nav */}
@@ -192,17 +171,17 @@ export function Header() {
 							<PopoverContent
 								align="center"
 								sideOffset={12}
-								className="w-80 p-2 glass-dark text-ivory border-white/10 rounded-2xl shadow-2xl"
+								className="w-80 rounded-2xl border border-border bg-white p-2 text-charcoal shadow-xl"
 							>
 								<div className="px-3 py-2">
-									<p className="text-xs uppercase tracking-[0.2em] text-ivory/50">
+									<p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
 										Explore hotels
 									</p>
 								</div>
 								<div className="px-2 pb-2">
 									<Link
 										href="/hotels"
-										className="block rounded-xl px-3 py-2 text-sm text-ivory/90 hover:bg-white/5"
+										className="block rounded-xl px-3 py-2 text-sm text-charcoal hover:bg-cream"
 									>
 										View all hotels
 									</Link>
@@ -220,13 +199,13 @@ export function Header() {
 											<Link
 												key={hotel._id}
 												href={`/hotels/${hotel._id}`}
-												className="block rounded-xl px-3 py-2 text-sm text-ivory/80 hover:bg-white/5 hover:text-gold"
+												className="block rounded-xl px-3 py-2 text-sm text-charcoal/80 hover:bg-cream hover:text-gold"
 											>
 												{hotel.name}
 											</Link>
 										))
 									) : (
-										<p className="px-3 py-2 text-xs text-ivory/60">
+										<p className="px-3 py-2 text-xs text-muted-foreground">
 											No hotels available right now.
 										</p>
 									)}
@@ -242,13 +221,13 @@ export function Header() {
 								<Button
 									asChild
 									variant="outline"
-									className="rounded-full border-white/30 bg-white/5 text-ivory hover:bg-white/10"
+									className="rounded-full border-charcoal/20 bg-white text-charcoal hover:bg-cream"
 								>
 									<Link href="/login">Login</Link>
 								</Button>
 								<Button
 									asChild
-									className="rounded-full bg-gold text-charcoal hover:bg-gold/90"
+									className="rounded-full bg-gold text-white hover:bg-gold-light"
 								>
 									<Link href="/register">Sign up</Link>
 								</Button>
@@ -259,10 +238,10 @@ export function Header() {
 									<PopoverTrigger asChild>
 										<button
 											type="button"
-											className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-sm text-ivory hover:bg-white/10"
+											className="inline-flex items-center gap-2 rounded-full border border-charcoal/15 bg-white px-3 py-2 text-sm text-charcoal hover:bg-cream"
 											aria-label="Open user menu"
 										>
-											<span className="grid h-7 w-7 place-items-center rounded-full bg-white/10 text-xs font-semibold">
+											<span className="grid h-7 w-7 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
 												{userInitial}
 											</span>
 											<span className="max-w-35 truncate underline-offset-2 hover:underline">
@@ -274,28 +253,28 @@ export function Header() {
 									<PopoverContent
 										align="end"
 										sideOffset={10}
-										className="w-72 p-2 glass-dark text-ivory border-white/10 rounded-2xl shadow-2xl"
+										className="w-72 rounded-2xl border border-border bg-white p-2 text-charcoal shadow-xl"
 									>
 										<div className="px-3 py-2">
 											<p className="text-sm font-medium">{user.name}</p>
-											<p className="text-xs text-ivory/60 truncate">
+											<p className="truncate text-xs text-muted-foreground">
 												{user.email}
 											</p>
-											<p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-ivory/50">
+											<p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
 												{user.role}
 											</p>
 										</div>
 										<div className="px-2 pb-2">
 											<Link
 												href="/profile/reservations"
-												className="block rounded-xl px-3 py-2 text-sm text-ivory/90 hover:bg-white/5"
+												className="block rounded-xl px-3 py-2 text-sm text-charcoal hover:bg-cream"
 											>
 												My reservations
 											</Link>
 											<button
 												type="button"
 												onClick={logout}
-												className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-ivory/90 hover:bg-white/5"
+												className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-charcoal hover:bg-cream"
 											>
 												<LogOut className="h-4 w-4" />
 												Sign out
@@ -305,7 +284,7 @@ export function Header() {
 								</Popover>
 								<Button
 									asChild
-									className="rounded-full bg-amber text-charcoal hover:bg-amber/90"
+									className="rounded-full bg-gold text-white hover:bg-gold-light"
 								>
 									<Link href="/rooms">Book now</Link>
 								</Button>
@@ -320,16 +299,22 @@ export function Header() {
 								<Button
 									variant="outline"
 									size="icon"
-									className="rounded-full border-white/20 bg-white/5 text-ivory hover:bg-white/10"
+									className="rounded-full border-charcoal/20 bg-white text-charcoal hover:bg-cream"
 									aria-label="Open menu"
 								>
 									<Menu className="h-5 w-5" />
 								</Button>
 							</SheetTrigger>
-							<SheetContent side="right" className="p-0 overflow-y-auto">
+							<SheetContent
+								side="right"
+								className="overflow-y-auto bg-white p-0 text-charcoal"
+							>
 								<div className="p-6">
 									<SheetHeader>
 										<SheetTitle>Menu</SheetTitle>
+										<SheetDescription className="sr-only">
+											Navigate to a page or sign in to your account.
+										</SheetDescription>
 									</SheetHeader>
 
 									<div className="mt-6 grid gap-2">
@@ -337,8 +322,8 @@ export function Header() {
 											<SheetClose asChild key={link.href}>
 												<Link
 													href={link.href}
-													className={`rounded-xl px-3 py-3 text-sm font-medium text-ivory hover:bg-white/5 ${
-														isActive(link.href) ? "bg-white/10" : ""
+													className={`rounded-xl px-3 py-3 text-sm font-medium text-charcoal hover:bg-cream ${
+														isActive(link.href) ? "bg-cream text-gold" : ""
 													}`}
 													aria-current={
 														isActive(link.href) ? "page" : undefined
@@ -349,8 +334,8 @@ export function Header() {
 											</SheetClose>
 										))}
 
-										<details className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-											<summary className="flex cursor-pointer list-none items-center justify-between py-1 text-sm font-medium text-ivory">
+										<details className="rounded-xl border border-border bg-cream px-3 py-2">
+											<summary className="flex cursor-pointer list-none items-center justify-between py-1 text-sm font-medium text-charcoal">
 												Our Hotels
 												<ChevronDown className="h-4 w-4 opacity-70" />
 											</summary>
@@ -358,7 +343,7 @@ export function Header() {
 												<SheetClose asChild>
 													<Link
 														href="/hotels"
-														className="rounded-lg px-2 py-2 text-sm text-ivory/90 hover:bg-white/5 hover:text-gold"
+														className="rounded-lg px-2 py-2 text-sm text-charcoal/90 hover:bg-white hover:text-gold"
 													>
 														All hotels
 													</Link>
@@ -377,14 +362,14 @@ export function Header() {
 														<SheetClose asChild key={hotel._id}>
 															<Link
 																href={`/hotels/${hotel._id}`}
-																className="rounded-lg px-2 py-2 text-sm text-ivory/80 hover:bg-white/5 hover:text-gold"
+																className="rounded-lg px-2 py-2 text-sm text-charcoal/80 hover:bg-white hover:text-gold"
 															>
 																{hotel.name}
 															</Link>
 														</SheetClose>
 													))
 												) : (
-													<p className="px-2 py-2 text-xs text-ivory/60">
+													<p className="px-2 py-2 text-xs text-muted-foreground">
 														No hotels available right now.
 													</p>
 												)}
@@ -392,13 +377,13 @@ export function Header() {
 										</details>
 									</div>
 
-									<div className="mt-6 grid gap-3 border-t border-white/10 pt-6">
+									<div className="mt-6 grid gap-3 border-t border-border pt-6">
 										{!user ? (
 											<div className="grid grid-cols-2 gap-3">
 												<Button
 													asChild
 													variant="outline"
-													className="rounded-full border-white/20 bg-white/5 text-ivory hover:bg-white/10"
+													className="rounded-full border-charcoal/20 bg-white text-charcoal hover:bg-cream"
 												>
 													<SheetClose asChild>
 														<Link href="/login">Login</Link>
@@ -406,7 +391,7 @@ export function Header() {
 												</Button>
 												<Button
 													asChild
-													className="rounded-full bg-gold text-charcoal hover:bg-gold/90"
+													className="rounded-full bg-gold text-white hover:bg-gold-light"
 												>
 													<SheetClose asChild>
 														<Link href="/register">Sign up</Link>
@@ -415,16 +400,16 @@ export function Header() {
 											</div>
 										) : (
 											<div className="grid gap-2">
-												<div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+												<div className="rounded-2xl border border-border bg-cream p-4">
 													<div className="flex items-center gap-3">
-														<span className="grid h-10 w-10 place-items-center rounded-full bg-white/10 text-sm font-semibold">
+														<span className="grid h-10 w-10 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
 															{userInitial}
 														</span>
 														<div className="min-w-0">
-															<p className="truncate text-sm font-medium text-ivory">
+															<p className="truncate text-sm font-medium text-charcoal">
 																{user.name}
 															</p>
-															<p className="truncate text-xs text-ivory/60">
+															<p className="truncate text-xs text-muted-foreground">
 																{user.email}
 															</p>
 														</div>
@@ -433,16 +418,16 @@ export function Header() {
 
 												<Button
 													asChild
-													className="rounded-full bg-amber text-charcoal hover:bg-amber/90"
+													className="rounded-full bg-gold text-white hover:bg-gold-light"
 												>
 													<SheetClose asChild>
-														<Link href="/booking">Book now</Link>
+														<Link href="/rooms">Browse rooms</Link>
 													</SheetClose>
 												</Button>
 
 												<Button
 													variant="outline"
-													className="rounded-full border-white/20 bg-white/5 text-ivory hover:bg-white/10"
+													className="rounded-full border-charcoal/20 bg-white text-charcoal hover:bg-cream"
 													onClick={logout}
 												>
 													<User className="h-4 w-4" />

@@ -5,11 +5,16 @@ import type { Room } from "@/types/room";
 
 export default async function RoomPage({
 	params,
+	searchParams,
 }: {
 	params: Promise<{ id: string }>;
+	searchParams: Promise<{
+		checkIn?: string;
+		checkOut?: string;
+		adults?: string;
+	}>;
 }) {
-	// ✅ REQUIRED IN NEXT 15
-	const { id } = await params;
+	const [{ id }, query] = await Promise.all([params, searchParams]);
 
 	if (!id) notFound();
 
@@ -17,5 +22,18 @@ export default async function RoomPage({
 
 	if (!room) notFound();
 
-	return <RoomDetailSection room={room} />;
+	const parsedAdults = Number(query.adults);
+	const initialAdults =
+		Number.isInteger(parsedAdults) && parsedAdults > 0
+			? Math.min(parsedAdults, room.capacity)
+			: 1;
+
+	return (
+		<RoomDetailSection
+			room={room}
+			initialCheckIn={query.checkIn ?? ""}
+			initialCheckOut={query.checkOut ?? ""}
+			initialAdults={initialAdults}
+		/>
+	);
 }

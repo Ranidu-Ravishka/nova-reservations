@@ -102,6 +102,12 @@ test("health check reports a disconnected database as unhealthy", async () => {
 });
 
 test("invalid availability and reservation dates are rejected before database access", async () => {
+	const yesterday = new Date();
+	yesterday.setUTCHours(0, 0, 0, 0);
+	yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+	const tomorrow = new Date(yesterday);
+	tomorrow.setUTCDate(tomorrow.getUTCDate() + 2);
+
 	const availabilityResponse = await fetch(
 		`${baseUrl}/api/availability/check`,
 		{
@@ -130,6 +136,35 @@ test("invalid availability and reservation dates are rejected before database ac
 		}),
 	});
 	assert.equal(reservationResponse.status, 400);
+
+	const pastAvailabilityResponse = await fetch(
+		`${baseUrl}/api/availability/check`,
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				roomTypeId: "507f1f77bcf86cd799439011",
+				checkIn: yesterday.toISOString().slice(0, 10),
+				checkOut: tomorrow.toISOString().slice(0, 10),
+			}),
+		},
+	);
+	assert.equal(pastAvailabilityResponse.status, 400);
+
+	const pastReservationResponse = await fetch(`${baseUrl}/api/reservations`, {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			...authorization("CUSTOMER"),
+		},
+		body: JSON.stringify({
+			roomTypeId: "507f1f77bcf86cd799439011",
+			checkIn: yesterday.toISOString().slice(0, 10),
+			checkOut: tomorrow.toISOString().slice(0, 10),
+			roomsBooked: 1,
+		}),
+	});
+	assert.equal(pastReservationResponse.status, 400);
 });
 
 test("reservation updates reject fields outside the status contract", async () => {

@@ -41,6 +41,12 @@ const ReservationSchema = new Schema(
 			required: true,
 			min: 1,
 		},
+		adults: {
+			type: Number,
+			required: true,
+			min: 1,
+			default: 1,
+		},
 
 		/* 📅 DATES */
 		checkIn: {

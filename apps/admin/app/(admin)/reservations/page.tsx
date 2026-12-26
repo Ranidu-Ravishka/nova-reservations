@@ -44,6 +44,7 @@ interface Reservation {
 	checkIn: string;
 	checkOut: string;
 	totalPrice: number;
+	adults?: number;
 	userId?: {
 		name?: string;
 		email?: string;
@@ -231,6 +232,7 @@ export default function ReservationsPage() {
 									<TableHead>Customer</TableHead>
 									<TableHead>Hotel</TableHead>
 									<TableHead>Room</TableHead>
+									<TableHead>Guests</TableHead>
 									<TableHead>Dates</TableHead>
 									<TableHead>Status</TableHead>
 									<TableHead>Payment</TableHead>
@@ -251,6 +253,7 @@ export default function ReservationsPage() {
 
 										<TableCell>{r.hotelName || "—"}</TableCell>
 										<TableCell>{r.roomName || "—"}</TableCell>
+										<TableCell>{r.adults ?? "—"}</TableCell>
 										<TableCell>
 											{formatDate(r.checkIn)} → {formatDate(r.checkOut)}
 										</TableCell>

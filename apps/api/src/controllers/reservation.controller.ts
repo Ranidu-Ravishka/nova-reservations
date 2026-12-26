@@ -28,7 +28,13 @@ export const createReservation = async (
 		}
 
 		const userId = req.user.id;
-		const { roomTypeId, checkIn, checkOut, roomsBooked } = req.body ?? {};
+		const {
+			roomTypeId,
+			checkIn,
+			checkOut,
+			roomsBooked,
+			adults = 1,
+		} = req.body ?? {};
 
 		if (
 			typeof roomTypeId !== "string" ||
@@ -49,6 +55,13 @@ export const createReservation = async (
 		) {
 			return res.status(400).json({ message: "Invalid date range" });
 		}
+		const today = new Date();
+		today.setUTCHours(0, 0, 0, 0);
+		if (checkInDate < today) {
+			return res
+				.status(400)
+				.json({ message: "Check-in cannot be in the past" });
+		}
 
 		const nights =
 			(checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24);
@@ -60,6 +73,12 @@ export const createReservation = async (
 		const room = await Room.findById(roomTypeId);
 		if (!room || !room.isActive) {
 			return res.status(404).json({ message: "Room not found" });
+		}
+
+		if (!Number.isInteger(adults) || adults < 1 || adults > room.capacity) {
+			return res.status(400).json({
+				message: `adults must be between 1 and ${room.capacity}`,
+			});
 		}
 
 		const requestedRooms = Number(roomsBooked);
@@ -105,6 +124,7 @@ export const createReservation = async (
 			roomType: room.type,
 
 			roomsBooked: requestedRooms,
+			adults,
 			checkIn: checkInDate,
 			checkOut: checkOutDate,
 			nights,

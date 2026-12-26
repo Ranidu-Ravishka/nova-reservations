@@ -128,11 +128,32 @@ test("customer reservations persist and authorized admins can view and manage th
 	const created = await createResponse.json();
 	assert.equal(created.status, "PENDING");
 	assert.equal(created.paymentStatus, "UNPAID");
+	assert.equal(created.adults, 1);
 	assert.equal(created.totalPrice, 250);
 
 	const persisted = await Reservation.findById(created._id).lean();
 	assert.ok(persisted);
 	assert.equal(persisted.userId.toString(), customer._id.toString());
+
+	const overCapacityCheckIn = new Date(checkOut);
+	overCapacityCheckIn.setUTCDate(overCapacityCheckIn.getUTCDate() + 1);
+	const overCapacityCheckOut = new Date(overCapacityCheckIn);
+	overCapacityCheckOut.setUTCDate(overCapacityCheckOut.getUTCDate() + 1);
+	const overCapacityResponse = await fetch(`${baseUrl}/api/reservations`, {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			...authorization(customer),
+		},
+		body: JSON.stringify({
+			roomTypeId: room._id.toString(),
+			checkIn: overCapacityCheckIn.toISOString().slice(0, 10),
+			checkOut: overCapacityCheckOut.toISOString().slice(0, 10),
+			roomsBooked: 1,
+			adults: room.capacity + 1,
+		}),
+	});
+	assert.equal(overCapacityResponse.status, 400);
 
 	const customerListResponse = await fetch(`${baseUrl}/api/reservations/me`, {
 		headers: authorization(customer),

@@ -3,17 +3,30 @@
 import { isAxiosError } from "axios";
 import { motion } from "framer-motion";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api, checkRoomAvailability, createReservation } from "@/lib/api";
 import { type AvailabilityUpdatePayload, socket } from "@/lib/socket";
 import type { Room } from "@/types/room";
 
-export default function RoomDetailSection({ room }: { room: Room }) {
+export default function RoomDetailSection({
+	room,
+	initialCheckIn = "",
+	initialCheckOut = "",
+	initialAdults = 1,
+}: {
+	room: Room;
+	initialCheckIn?: string;
+	initialCheckOut?: string;
+	initialAdults?: number;
+}) {
 	const MotionImage = motion(Image);
+	const router = useRouter();
 
-	const [checkIn, setCheckIn] = useState("");
-	const [checkOut, setCheckOut] = useState("");
+	const [checkIn, setCheckIn] = useState(initialCheckIn);
+	const [checkOut, setCheckOut] = useState(initialCheckOut);
+	const [adults, setAdults] = useState(initialAdults);
 	const [roomsBooked, setRoomsBooked] = useState(1);
 	const [error, setError] = useState<string | null>(null);
 	const [summary, setSummary] = useState<null | {
@@ -63,6 +76,16 @@ export default function RoomDetailSection({ room }: { room: Room }) {
 			setError("Check-out must be after check-in");
 			return;
 		}
+		const today = new Date();
+		today.setHours(0, 0, 0, 0);
+		if (checkInDate < today) {
+			setError("Check-in cannot be in the past");
+			return;
+		}
+		if (!Number.isInteger(adults) || adults < 1 || adults > room.capacity) {
+			setError(`Choose between 1 and ${room.capacity} guests for this room`);
+			return;
+		}
 
 		setError(null);
 		setLoading(true);
@@ -109,18 +132,28 @@ export default function RoomDetailSection({ room }: { room: Room }) {
 	const confirmBooking = async () => {
 		if (!summary) return;
 
+		if (!localStorage.getItem("token")) {
+			const query = new URLSearchParams({
+				checkIn,
+				checkOut,
+				adults: String(adults),
+			});
+			router.push(
+				`/login?redirect=${encodeURIComponent(`/rooms/${room._id}?${query.toString()}`)}`,
+			);
+			return;
+		}
+
 		setLoading(true);
 		try {
-			// 1️⃣ Create reservation
 			const reservation = await createReservation({
 				roomTypeId: room._id,
 				checkIn,
 				checkOut,
 				roomsBooked,
-				adults: room.capacity,
+				adults,
 			});
 
-			// 2️⃣ Create PayPal payment
 			const res = await api.post("/payments", {
 				reservationId: reservation._id,
 			});
@@ -129,7 +162,6 @@ export default function RoomDetailSection({ room }: { room: Room }) {
 				throw new Error("PayPal approval URL missing");
 			}
 
-			// 3️⃣ Redirect to PayPal
 			window.location.href = res.data.approvalUrl;
 		} catch (err) {
 			const message = isAxiosError<{ message?: unknown }>(err)
@@ -172,30 +204,60 @@ export default function RoomDetailSection({ room }: { room: Room }) {
 						</p>
 					)}
 
-					{/* DATE PICKERS */}
+					{/* Stay details */}
 					<div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4">
-						<input
-							type="date"
-							value={checkIn}
-							onChange={(e) => {
-								setSummary(null);
-								setRemainingRooms(null);
-								setError(null);
-								setCheckIn(e.target.value);
-							}}
-							className="border p-3 rounded-lg"
-						/>
-						<input
-							type="date"
-							value={checkOut}
-							onChange={(e) => {
-								setSummary(null);
-								setRemainingRooms(null);
-								setError(null);
-								setCheckOut(e.target.value);
-							}}
-							className="border p-3 rounded-lg"
-						/>
+						<label className="grid gap-2 text-sm font-medium">
+							Check-in
+							<input
+								type="date"
+								value={checkIn}
+								min={new Date().toISOString().slice(0, 10)}
+								onChange={(e) => {
+									setSummary(null);
+									setRemainingRooms(null);
+									setError(null);
+									setCheckIn(e.target.value);
+									if (checkOut && e.target.value >= checkOut) setCheckOut("");
+								}}
+								className="min-h-12 rounded-xl border border-charcoal/15 bg-white px-3"
+								required
+							/>
+						</label>
+						<label className="grid gap-2 text-sm font-medium">
+							Check-out
+							<input
+								type="date"
+								value={checkOut}
+								min={checkIn || new Date().toISOString().slice(0, 10)}
+								onChange={(e) => {
+									setSummary(null);
+									setRemainingRooms(null);
+									setError(null);
+									setCheckOut(e.target.value);
+								}}
+								className="min-h-12 rounded-xl border border-charcoal/15 bg-white px-3"
+								required
+							/>
+						</label>
+						<label className="grid gap-2 text-sm font-medium md:col-span-2">
+							Guests per room
+							<input
+								type="number"
+								min={1}
+								max={room.capacity}
+								value={adults}
+								onChange={(e) => {
+									setSummary(null);
+									setError(null);
+									setAdults(Number(e.target.value));
+								}}
+								className="min-h-12 w-full rounded-xl border border-charcoal/15 bg-white px-3 md:max-w-40"
+								required
+							/>
+							<span className="text-xs font-normal text-charcoal/60">
+								Up to {room.capacity} guests in this room.
+							</span>
+						</label>
 					</div>
 
 					{/* ROOMS COUNT */}
@@ -244,7 +306,7 @@ export default function RoomDetailSection({ room }: { room: Room }) {
 							<Button onClick={confirmBooking} disabled={loading}>
 								{loading
 									? "Booking..."
-									: `Confirm Booking ($${summary.totalPrice})`}
+									: `									Continue to PayPal · ${summary.totalPrice.toFixed(2)}`}
 							</Button>
 						)}
 					</div>

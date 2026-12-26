@@ -1,123 +1,75 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
-import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { AvailabilitySearch } from "@/components/navbar/AvailabilitySearch";
 
 export default function HeroSection() {
-	const prefersReducedMotion = useReducedMotion();
-
-	const fadeUp = {
-		hidden: { opacity: 0, y: 30 },
-		visible: { opacity: 1, y: 0 },
-	};
-
-	const fadeIn = {
-		hidden: { opacity: 0 },
-		visible: { opacity: 1 },
-	};
-
-	const baseDuration = prefersReducedMotion ? 0 : 0.8;
+	const reduceMotion = useReducedMotion();
 
 	return (
 		<section
 			aria-labelledby="hero-title"
-			className="relative h-screen min-h-175 flex items-center justify-center overflow-hidden"
+			className="relative isolate flex min-h-[46rem] items-center overflow-hidden bg-charcoal pb-12 pt-24 sm:min-h-[50rem] sm:pb-16"
 		>
 			<div
-				className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+				aria-hidden="true"
+				className="absolute inset-0 -z-10 bg-cover bg-center"
 				style={{
 					backgroundImage:
-						"url('https://content.r9cdn.net/rimg/himg/25/e5/bb/leonardo-1071749917-1685286-186022.jpg')",
+						"url('/luxury-hotel-colombo-hero-skyline-ocean-view.jpg')",
 				}}
-			>
-				<div className="absolute inset-0 bg-linear-to-b from-charcoal/60 via-charcoal/40 to-charcoal/80" />
-			</div>
+			/>
+			<div
+				aria-hidden="true"
+				className="absolute inset-0 -z-10 bg-linear-to-r from-charcoal/85 via-charcoal/55 to-charcoal/10"
+			/>
+			<div
+				aria-hidden="true"
+				className="absolute inset-0 -z-10 bg-linear-to-t from-charcoal/70 via-transparent to-charcoal/10"
+			/>
 
-			<div className="relative z-10 w-full min-w-0 text-center px-6 max-w-5xl mx-auto">
+			<div className="mx-auto w-full max-w-7xl px-5 pt-8 sm:px-8 lg:px-12">
 				<motion.div
-					variants={fadeUp}
-					initial="hidden"
-					animate="visible"
-					transition={{ duration: baseDuration, delay: 0.2 }}
-					className="mb-6"
+					initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+					animate={{ opacity: 1, y: 0 }}
+					transition={{ duration: reduceMotion ? 0 : 0.65 }}
+					className="max-w-3xl"
 				>
-					<span className="text-stone-200 text-sm tracking-[0.3em] uppercase font-medium">
-						Welcome to
-					</span>
+					<p className="text-sm font-medium uppercase tracking-[0.28em] text-amber">
+						Thoughtful stays across Sri Lanka
+					</p>
+					<h1
+						id="hero-title"
+						className="mt-5 max-w-3xl font-serif text-5xl font-medium leading-[1.05] tracking-tight text-ivory text-balance sm:text-6xl md:text-7xl"
+					>
+						Find your place to{" "}
+						<span className="italic text-amber">slow down.</span>
+					</h1>
+					<p className="mt-6 max-w-xl text-base leading-7 text-ivory/85 sm:text-lg">
+						From city hideaways to quiet coastal retreats, explore stays made
+						for the way you want to travel.
+					</p>
 				</motion.div>
 
-				<motion.h1
-					id="hero-title"
-					variants={fadeUp}
-					initial="hidden"
-					animate="visible"
-					transition={{ duration: baseDuration, delay: 0.4 }}
-					className="text-4xl min-[375px]:text-5xl md:text-7xl lg:text-8xl font-serif font-semibold text-stone-200 mb-6 text-balance"
-				>
-					Nova Reservations
-					<span className="block text-stone-200">Group</span>
-				</motion.h1>
-
-				<motion.p
-					variants={fadeUp}
-					initial="hidden"
-					animate="visible"
-					transition={{ duration: baseDuration, delay: 0.6 }}
-					className="text-xl md:text-2xl text-stone-200 font-light max-w-2xl mx-auto mb-10 text-pretty"
-				>
-					Experience unparalleled luxury across four stunning destinations in
-					Sri Lanka
-				</motion.p>
-
 				<motion.div
-					variants={fadeUp}
-					initial="hidden"
-					animate="visible"
-					transition={{ duration: baseDuration, delay: 0.8 }}
-					className="flex flex-col sm:flex-row gap-4 justify-center"
+					initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+					animate={{ opacity: 1, y: 0 }}
+					transition={{ duration: reduceMotion ? 0 : 0.65, delay: 0.12 }}
+					className="mt-10 max-w-6xl"
 				>
-					<Link href="/hotels">
-						<Button
-							size="lg"
-							className="bg-stone-200 text-charcoal hover:bg-stone-300 font-medium px-8 py-6 text-base rounded-full"
+					<AvailabilitySearch />
+					<div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ivory/75">
+						<span>Explore the collection</span>
+						<Link
+							href="/hotels"
+							className="font-medium text-ivory underline decoration-amber/70 underline-offset-4 transition-colors hover:text-amber focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber"
 						>
-							Explore Our Hotels
-						</Button>
-					</Link>
-
-					<Link href="/booking">
-						<Button
-							size="lg"
-							variant="outline"
-							className="border-ivory/30 text-ivory hover:bg-ivory/10 font-medium px-8 py-6 text-base rounded-full bg-transparent"
-						>
-							Book Your Stay
-						</Button>
-					</Link>
+							View all hotels
+						</Link>
+					</div>
 				</motion.div>
 			</div>
-
-			<motion.div
-				variants={fadeIn}
-				initial="hidden"
-				animate="visible"
-				transition={{ delay: 1.2, duration: baseDuration }}
-				className="absolute bottom-8 left-1/2 -translate-x-1/2"
-			>
-				<motion.div
-					aria-hidden="true"
-					animate={prefersReducedMotion ? undefined : { y: [0, 10, 0] }}
-					transition={
-						prefersReducedMotion ? undefined : { repeat: Infinity, duration: 2 }
-					}
-					className="flex flex-col items-center gap-2 text-ivory/60"
-				>
-					<span className="text-xs tracking-widest uppercase">Scroll</span>
-					<ChevronDown className="w-5 h-5" />
-				</motion.div>
-			</motion.div>
 		</section>
 	);
 }

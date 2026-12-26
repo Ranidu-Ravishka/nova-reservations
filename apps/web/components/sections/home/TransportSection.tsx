@@ -1,124 +1,135 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { ArrowRight, Car, Plane, Users } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { ArrowRight, CarFront, MapPin, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
 
-const services = [
-	{
-		icon: Car,
-		title: "Private Cars",
-		description: "Luxury sedans for intimate transfers",
-	},
-	{
-		icon: Users,
-		title: "Executive Vans",
-		description: "Spacious vehicles for group travel",
-	},
-	{
-		icon: Plane,
-		title: "Airport Pickup",
-		description: "Seamless arrivals and departures",
-	},
-];
+interface TransportService {
+	_id: string;
+	type: string;
+	price: number;
+	route: string;
+	capacity: number;
+}
 
 export default function TransportSection() {
+	const reduceMotion = useReducedMotion();
+	const [services, setServices] = useState<TransportService[]>([]);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState<string | null>(null);
+
+	useEffect(() => {
+		let cancelled = false;
+
+		fetch("/api/transports", { cache: "no-store" })
+			.then(async (response) => {
+				if (!response.ok)
+					throw new Error("Transport services are unavailable.");
+				return (await response.json()) as TransportService[];
+			})
+			.then((data) => {
+				if (!cancelled) setServices(data);
+			})
+			.catch((cause: unknown) => {
+				if (!cancelled) {
+					setError(
+						cause instanceof Error
+							? cause.message
+							: "Transport services are unavailable.",
+					);
+				}
+			})
+			.finally(() => {
+				if (!cancelled) setLoading(false);
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
 	return (
-		<section className="py-24 bg-charcoal text-ivory relative overflow-hidden">
-			{/* Background Pattern */}
-			<div className="absolute inset-0 opacity-5">
-				<div
-					className="absolute top-0 left-0 w-full h-full"
-					style={{
-						backgroundImage: `radial-gradient(circle at 2px 2px, white 1px, transparent 0)`,
-						backgroundSize: "40px 40px",
-					}}
-				/>
-			</div>
-
-			<div className="mx-auto max-w-7xl px-6 lg:px-8 relative z-10">
-				<div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
-					{/* Content */}
-					<motion.div
-						initial={{ opacity: 0, x: -30 }}
-						whileInView={{ opacity: 1, x: 0 }}
-						viewport={{ once: true }}
-						transition={{ duration: 0.6 }}
+		<section className="bg-charcoal py-20 text-ivory sm:py-28">
+			<div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-16 lg:px-12">
+				<div>
+					<p className="text-sm font-semibold uppercase tracking-[0.2em] text-amber">
+						Travel beyond your stay
+					</p>
+					<h2 className="mt-4 font-serif text-4xl leading-tight text-balance sm:text-5xl">
+						Transport, shaped around your journey.
+					</h2>
+					<p className="mt-5 max-w-xl leading-7 text-ivory/70">
+						Explore the transport services currently offered and send a request
+						with your trip details.
+					</p>
+					<Link
+						href="/transport"
+						className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-full bg-amber px-6 font-semibold text-charcoal transition-colors hover:bg-amber/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber"
 					>
-						<span className="text-gold text-sm tracking-[0.3em] uppercase font-medium">
-							Travel in Style
-						</span>
-						<h2 className="mt-4 text-4xl md:text-5xl font-serif font-semibold text-ivory text-balance">
-							Private Transport Service
-						</h2>
-						<p className="mt-6 text-lg text-ivory/60 leading-relaxed">
-							Experience seamless travel across Sri Lanka with our fleet of
-							luxury vehicles. From airport pickups to inter-hotel transfers,
-							travel in comfort and style.
-						</p>
+						View transport services
+						<ArrowRight aria-hidden="true" className="h-4 w-4" />
+					</Link>
+				</div>
 
-						<div className="mt-10 space-y-6">
-							{services.map((service, index) => (
-								<motion.div
-									key={service.title}
-									initial={{ opacity: 0, x: -20 }}
-									whileInView={{ opacity: 1, x: 0 }}
-									viewport={{ once: true }}
-									transition={{ duration: 0.4, delay: index * 0.1 }}
-									className="flex items-start gap-4"
-								>
-									<div className="w-12 h-12 rounded-xl bg-gold/10 flex items-center justify-center shrink-0">
-										<service.icon className="w-6 h-6 text-gold" />
-									</div>
-									<div>
-										<h3 className="text-lg font-medium text-ivory">
-											{service.title}
-										</h3>
-										<p className="text-ivory/60 text-sm">
-											{service.description}
-										</p>
-									</div>
-								</motion.div>
-							))}
-						</div>
-
-						<Link href="/transport" className="inline-block mt-10">
-							<Button className="bg-gold text-charcoal hover:bg-gold-light font-medium px-8 py-6 text-base rounded-full">
-								Explore Transport Services
-								<ArrowRight className="w-4 h-4 ml-2" />
-							</Button>
-						</Link>
-					</motion.div>
-
-					{/* Image */}
+				<div className="relative min-h-[24rem] overflow-hidden rounded-[2rem] bg-white/5 sm:min-h-[30rem]">
+					<Image
+						src="/luxury-transport-hero-sri-lanka-scenic-road.jpg"
+						alt="A scenic road through Sri Lanka"
+						fill
+						sizes="(min-width: 1024px) 55vw, 100vw"
+						className="object-cover"
+					/>
+					<div className="absolute inset-0 bg-linear-to-t from-charcoal/95 via-charcoal/25 to-transparent" />
 					<motion.div
-						initial={{ opacity: 0, x: 30 }}
-						whileInView={{ opacity: 1, x: 0 }}
+						initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+						whileInView={{ opacity: 1, y: 0 }}
 						viewport={{ once: true }}
-						transition={{ duration: 0.6, delay: 0.2 }}
-						className="relative"
+						transition={{ duration: reduceMotion ? 0 : 0.35 }}
+						className="absolute inset-x-4 bottom-4 rounded-2xl border border-white/15 bg-charcoal/90 p-5 backdrop-blur-md sm:inset-x-6 sm:bottom-6 sm:p-6"
 					>
-						<div className="relative overflow-hidden rounded-2xl aspect-4/5">
-							<Image
-								src="/luxury-chauffeur-car-service-mercedes-black-sri-la.jpg"
-								alt="Luxury Transport"
-								fill
-								sizes="(min-width: 1024px) 50vw, 100vw"
-								className="object-cover"
-							/>
-							<div className="absolute inset-0 bg-linear-to-t from-charcoal/40 to-transparent" />
+						<div className="flex items-center justify-between gap-4">
+							<h3 className="font-serif text-2xl">Available services</h3>
+							<CarFront aria-hidden="true" className="h-5 w-5 text-amber" />
 						</div>
-						{/* Floating Card */}
-						<div className="absolute -bottom-6 -left-6 glass-dark rounded-xl p-6 max-w-70">
-							<div className="text-3xl font-serif font-semibold text-gold mb-2">
-								24/7
-							</div>
-							<p className="text-ivory/80 text-sm">
-								Round-the-clock service for your convenience
+						{loading ? (
+							<p className="mt-3 text-sm text-ivory/70">
+								Loading current services…
 							</p>
-						</div>
+						) : error ? (
+							<output className="mt-3 text-sm text-ivory/80">{error}</output>
+						) : services.length === 0 ? (
+							<p className="mt-3 text-sm text-ivory/70">
+								No transport services are listed at the moment.
+							</p>
+						) : (
+							<ul className="mt-4 divide-y divide-white/10">
+								{services.slice(0, 3).map((service) => (
+									<li
+										key={service._id}
+										className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 py-3 first:pt-0 last:pb-0"
+									>
+										<div className="min-w-0">
+											<p className="font-medium">{service.type}</p>
+											<p className="mt-1 flex items-center gap-1.5 text-sm text-ivory/65">
+												<MapPin aria-hidden="true" className="h-3.5 w-3.5" />
+												{service.route}
+											</p>
+										</div>
+										<div className="text-right">
+											<p className="tabular-nums font-medium">
+												${service.price}
+											</p>
+											<p className="mt-1 flex items-center justify-end gap-1 text-xs text-ivory/65">
+												<Users aria-hidden="true" className="h-3.5 w-3.5" />
+												{service.capacity}
+											</p>
+										</div>
+									</li>
+								))}
+							</ul>
+						)}
 					</motion.div>
 				</div>
 			</div>

@@ -14,8 +14,8 @@ export default function RootLayout({
 			<body suppressHydrationWarning>
 				<ThemeProvider
 					attribute="class"
-					defaultTheme="dark"
-					enableSystem
+					defaultTheme="light"
+					enableSystem={false}
 					disableTransitionOnChange
 				>
 					<PayPalProvider>

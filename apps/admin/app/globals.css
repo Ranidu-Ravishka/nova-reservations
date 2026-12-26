@@ -5,8 +5,7 @@
 
 html,
 body {
-	max-width: 100vw;
-	overflow-x: hidden;
+	max-width: 100%;
 }
 
 * {
@@ -91,37 +90,37 @@ a {
 
 :root {
 	--radius: 0.625rem;
-	--background: oklch(0.14 0.02 264);
-	--foreground: oklch(0.96 0.02 84);
-	--card: oklch(0.18 0.025 265);
-	--card-foreground: oklch(0.96 0.02 84);
-	--popover: oklch(0.16 0.02 264);
-	--popover-foreground: oklch(0.96 0.02 84);
-	--primary: oklch(0.82 0.12 88);
-	--primary-foreground: oklch(0.15 0.02 265);
-	--secondary: oklch(0.22 0.03 266);
-	--secondary-foreground: oklch(0.95 0.02 84);
-	--muted: oklch(0.2 0.02 266);
-	--muted-foreground: oklch(0.72 0.02 85);
-	--accent: oklch(0.24 0.03 265);
-	--accent-foreground: oklch(0.97 0.02 84);
+	--background: #f8f7f4;
+	--foreground: #17212b;
+	--card: #ffffff;
+	--card-foreground: #17212b;
+	--popover: #ffffff;
+	--popover-foreground: #17212b;
+	--primary: #176b68;
+	--primary-foreground: #ffffff;
+	--secondary: #eeefeb;
+	--secondary-foreground: #17212b;
+	--muted: #eeefeb;
+	--muted-foreground: #68727d;
+	--accent: #e9eeeb;
+	--accent-foreground: #17212b;
 	--destructive: oklch(0.58 0.22 27.32);
-	--border: oklch(0.24 0.02 266);
-	--input: oklch(0.2 0.02 266);
-	--ring: oklch(0.82 0.12 88);
-	--chart-1: oklch(0.79 0.14 88);
-	--chart-2: oklch(0.63 0.08 175);
-	--chart-3: oklch(0.52 0.06 230);
-	--chart-4: oklch(0.74 0.12 60);
-	--chart-5: oklch(0.62 0.1 40);
-	--sidebar: oklch(0.12 0.02 264);
-	--sidebar-foreground: oklch(0.94 0.02 84);
-	--sidebar-primary: oklch(0.82 0.12 88);
-	--sidebar-primary-foreground: oklch(0.16 0.02 265);
-	--sidebar-accent: oklch(0.2 0.02 266);
-	--sidebar-accent-foreground: oklch(0.95 0.02 84);
-	--sidebar-border: oklch(0.22 0.02 266);
-	--sidebar-ring: oklch(0.82 0.12 88);
+	--border: #e8e7e2;
+	--input: #e8e7e2;
+	--ring: #176b68;
+	--chart-1: #176b68;
+	--chart-2: #c6a878;
+	--chart-3: #68727d;
+	--chart-4: #78a39b;
+	--chart-5: #b78572;
+	--sidebar: #17212b;
+	--sidebar-foreground: #f8f7f4;
+	--sidebar-primary: #c6a878;
+	--sidebar-primary-foreground: #17212b;
+	--sidebar-accent: #273641;
+	--sidebar-accent-foreground: #ffffff;
+	--sidebar-border: rgb(255 255 255 / 10%);
+	--sidebar-ring: #c6a878;
 	--font-sans:
 		"Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
 		sans-serif;
@@ -188,59 +187,44 @@ body {
 }
 
 .luxury-app {
-	background:
-		radial-gradient(
-			900px circle at 10% -10%,
-			rgba(242, 207, 120, 0.12),
-			transparent 45%
-		),
-		radial-gradient(
-			900px circle at 90% 0%,
-			rgba(97, 73, 161, 0.2),
-			transparent 45%
-		), linear-gradient(180deg, #0b0b12 0%, #0f111a 55%, #11131c 100%);
+	background: var(--background);
+	color: var(--foreground);
 }
 
 .luxury-glass {
-	background: rgba(16, 18, 26, 0.65);
-	border: 1px solid rgba(255, 255, 255, 0.08);
-	backdrop-filter: blur(14px);
-	box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+	background: rgb(255 255 255 / 92%);
+	border: 1px solid var(--border);
+	backdrop-filter: blur(12px);
+	box-shadow: 0 8px 24px rgb(23 33 43 / 5%);
 }
 
 .luxury-panel {
-	background: linear-gradient(
-		135deg,
-		rgba(20, 22, 32, 0.92),
-		rgba(12, 13, 20, 0.9)
-	);
-	border: 1px solid rgba(255, 255, 255, 0.08);
-	box-shadow: 0 16px 36px rgba(0, 0, 0, 0.3);
+	background: #ffffff;
+	border: 1px solid var(--border);
+	box-shadow: 0 12px 32px rgb(23 33 43 / 5%);
 }
 
 .luxury-card {
-	background: linear-gradient(
-		145deg,
-		rgba(21, 24, 36, 0.95),
-		rgba(12, 13, 20, 0.95)
-	);
-	border: 1px solid rgba(255, 255, 255, 0.08);
-	box-shadow: 0 18px 38px rgba(0, 0, 0, 0.35);
+	background: #ffffff;
+	border: 1px solid var(--border);
+	box-shadow: 0 8px 24px rgb(23 33 43 / 4%);
 }
 
 .luxury-gradient-text {
-	background: linear-gradient(120deg, #f5d27a, #f2b85c, #f7e5b2);
-	-webkit-background-clip: text;
-	background-clip: text;
-	color: transparent;
+	color: #176b68;
 }
 
 .luxury-divider {
-	background: linear-gradient(
-		90deg,
-		rgba(255, 255, 255, 0),
-		rgba(245, 210, 122, 0.6),
-		rgba(255, 255, 255, 0)
-	);
+	background: var(--border);
 	height: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms;
+		animation-iteration-count: 1;
+		transition-duration: 0.01ms;
+	}
 }
