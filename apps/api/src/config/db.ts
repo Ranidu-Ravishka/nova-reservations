@@ -4,9 +4,11 @@ type MongoConnectionFailureCategory =
 	| "authentication"
 	| "dns"
 	| "timeout"
+	| "server-selection-timeout"
 	| "network"
 	| "configuration"
 	| "server-selection"
+	| "runtime-incompatible"
 	| "unknown";
 
 type ErrorDetails = {
@@ -51,6 +53,20 @@ function collectErrorDetails(error: unknown): ErrorDetails {
 	return { codes, names, messages };
 }
 
+export function isBrokenCaresSrvVersion(
+	version = process.versions.ares,
+): boolean {
+	const parts = version?.split(".") ?? [];
+	if (parts.length < 3) return false;
+
+	const major = Number(parts[0]);
+	const minor = Number(parts[1]);
+	const patch = Number(parts[2]);
+	if (![major, minor, patch].every(Number.isFinite)) return false;
+
+	return major === 1 && minor === 34 && patch >= 7 && patch <= 8;
+}
+
 function classifyMongoConnectionFailure(
 	error: unknown,
 ): MongoConnectionFailureCategory {
@@ -59,6 +75,9 @@ function classifyMongoConnectionFailure(
 	const names = details.names.join(" ");
 	const messages = details.messages.join(" ");
 
+	if (/MongoSrvResolverCompatibilityError/.test(names)) {
+		return "runtime-incompatible";
+	}
 	if (
 		codes.has("18") ||
 		/authenticationfailed|authentication failed|bad auth/i.test(
@@ -75,11 +94,12 @@ function classifyMongoConnectionFailure(
 	) {
 		return "dns";
 	}
+	if (/server selection timed out/i.test(messages)) {
+		return "server-selection-timeout";
+	}
 	if (
 		codes.has("ETIMEDOUT") ||
-		/MongoNetworkTimeoutError|server selection timed out|timed out/i.test(
-			`${names} ${messages}`,
-		)
+		/MongoNetworkTimeoutError|timed out/i.test(`${names} ${messages}`)
 	) {
 		return "timeout";
 	}
@@ -106,22 +126,31 @@ function classifyMongoConnectionFailure(
 
 export function formatMongoConnectionFailure(error: unknown): string {
 	const category = classifyMongoConnectionFailure(error);
+	const details = collectErrorDetails(error);
+	const diagnosticCode = details.codes.find((code) =>
+		/^(?:[A-Z][A-Z0-9_]*|\d+)$/.test(code),
+	);
+	const suffix = diagnosticCode ? ` (diagnostic code: ${diagnosticCode})` : "";
 
 	switch (category) {
 		case "authentication":
-			return "MongoDB connection failed (authentication). Check the Atlas database username and password.";
+			return `MongoDB connection failed (authentication). Check the Atlas database username and password.${suffix}`;
 		case "dns":
-			return "MongoDB connection failed (DNS). Check the Atlas hostname and the DNS resolver; SRV lookup failed.";
+			return `MongoDB connection failed (DNS). Check the Atlas hostname and the DNS resolver; SRV lookup failed.${suffix}`;
 		case "timeout":
-			return "MongoDB connection failed (network timeout). Check outbound connectivity and Atlas availability.";
+			return `MongoDB connection failed (network timeout). Check outbound connectivity and Atlas availability.${suffix}`;
+		case "server-selection-timeout":
+			return `MongoDB server selection timed out. Check DNS, network access, the Atlas IP access list, and cluster availability.${suffix}`;
 		case "network":
-			return "MongoDB connection failed (network). Check routing, firewall rules, and the Atlas IP access list.";
+			return `MongoDB connection failed (network). Check routing, firewall rules, and the Atlas IP access list.${suffix}`;
 		case "configuration":
-			return "MongoDB connection failed (configuration). Check that MONGO_URI is a valid MongoDB URI.";
+			return `MongoDB connection failed (configuration). Check that MONGO_URI is a valid MongoDB URI.${suffix}`;
 		case "server-selection":
-			return "MongoDB connection failed (server selection). Check DNS, network access, and Atlas cluster availability.";
+			return `MongoDB connection failed (server selection). Check DNS, network access, and Atlas cluster availability.${suffix}`;
+		case "runtime-incompatible":
+			return `MongoDB SRV resolution is incompatible with Node.js ${process.version} (c-ares ${process.versions.ares}). Use the repository's pinned Node.js 22.23.4 runtime or another runtime with the SRV fix.${suffix}`;
 		default:
-			return "MongoDB connection failed (unexpected error). Connection details were omitted from this log.";
+			return `MongoDB connection failed (unexpected error). Connection details were omitted from this log.${suffix}`;
 	}
 }
 
@@ -130,5 +159,14 @@ export async function connectDB(uri = process.env.MONGO_URI): Promise<void> {
 		throw new Error("MONGO_URI environment variable is not set");
 	}
 
-	await mongoose.connect(uri);
+	if (/^mongodb\+srv:\/\//i.test(uri) && isBrokenCaresSrvVersion()) {
+		const error = new Error("Unsupported c-ares version for MongoDB SRV DNS");
+		error.name = "MongoSrvResolverCompatibilityError";
+		throw error;
+	}
+
+	await mongoose.connect(uri, {
+		serverSelectionTimeoutMS: 15_000,
+		connectTimeoutMS: 10_000,
+	});
 }

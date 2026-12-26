@@ -50,7 +50,7 @@ pnpm --filter web dev
 ## Using this example
 
 <p>
-	<a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node-%3E%3D18-339933?style=flat&logo=node.js&logoColor=white" alt="Node.js" /></a>
+	<a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node-%3E%3D22.23.4-339933?style=flat&logo=node.js&logoColor=white" alt="Node.js" /></a>
 	<a href="https://pnpm.io"><img src="https://img.shields.io/badge/pnpm-9.x-F69220?style=flat&logo=pnpm&logoColor=white" alt="pnpm" /></a>
 	<a href="https://turbo.build/repo"><img src="https://img.shields.io/badge/TurboRepo-2.x-000000?style=flat&logo=vercel&logoColor=white" alt="TurboRepo" /></a>
 	<a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat&logo=typescript&logoColor=white" alt="TypeScript" /></a>
@@ -103,15 +103,22 @@ packages/
 
 ### Prerequisites
 
-- Node.js ≥ 18
+- Node.js ≥ 22.23.4
 - pnpm ≥ 9
 - MongoDB (local or Atlas connection string)
 
 ### 1) Install dependencies
 
 ```bash
+nvm install
+nvm use
 pnpm install
 ```
+
+The repository pins Node.js `22.23.4` in `.nvmrc`. Use this version (or a
+newer Node.js runtime whose bundled c-ares includes the SRV compression fix)
+for Atlas `mongodb+srv://` connections. The API detects affected c-ares builds
+and fails with a sanitized diagnostic instead of attempting a broken SRV lookup.
 
 ### 2) Environment configuration
 

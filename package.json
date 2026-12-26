@@ -25,7 +25,7 @@
 	},
 	"packageManager": "pnpm@9.0.0",
 	"engines": {
-		"node": ">=18"
+		"node": ">=22.23.4"
 	},
 	"dependencies": {
 		"@paypal/react-paypal-js": "^8.9.2",

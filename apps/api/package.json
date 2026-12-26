@@ -12,6 +12,9 @@
 	"keywords": [],
 	"author": "",
 	"license": "ISC",
+	"engines": {
+		"node": ">=22.23.4"
+	},
 	"dependencies": {
 		"@paypal/checkout-server-sdk": "^1.0.3",
 		"bcrypt": "^6.0.0",
