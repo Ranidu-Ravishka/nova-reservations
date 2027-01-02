@@ -13,6 +13,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { api } from "@/lib/api";
 
 export default function Topbar({
 	onOpenMobileNav,
@@ -21,13 +22,13 @@ export default function Topbar({
 }) {
 	const router = useRouter();
 
-	const logout = () => {
+	const logout = async () => {
 		try {
-			localStorage.removeItem("admin_token");
-		} catch {
-			// ignore
+			await api.post("/auth/logout");
+			router.replace("/");
+		} catch (error) {
+			console.error("Unable to sign out", error);
 		}
-		router.replace("/");
 	};
 
 	return (

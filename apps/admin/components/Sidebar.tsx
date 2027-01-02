@@ -8,6 +8,8 @@ import {
 	CreditCard,
 	Hotel,
 	LayoutDashboard,
+	Settings,
+	ShieldCheck,
 	Star,
 	UserCog,
 	Users,
@@ -15,6 +17,8 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils"; // You'll need to create this utility
 
 const links = [
@@ -25,10 +29,12 @@ const links = [
 	{ href: "/transport-bookings", label: "Transport Services", icon: Car },
 	{ href: "/transport-requests", label: "Transport Requests", icon: Car },
 	{ href: "/users", label: "Users", icon: Users },
+	{ href: "/administrators", label: "Administrators", icon: ShieldCheck },
 	{ href: "/reviews", label: "Reviews", icon: Star },
 	{ href: "/payments", label: "Payments", icon: CreditCard },
 	{ href: "/staff", label: "Staff", icon: UserCog },
 	{ href: "/amenities", label: "Amenities", icon: ConciergeBell },
+	{ href: "/settings", label: "Account security", icon: Settings },
 ];
 
 export default function Sidebar({
@@ -49,6 +55,27 @@ function SidebarInner({
 	onNavigate?: () => void;
 }) {
 	const pathname = usePathname();
+	const [role, setRole] = useState<string | null>(null);
+
+	useEffect(() => {
+		let active = true;
+		api
+			.get<{ user: { role: string } }>("/auth/me")
+			.then(({ data }) => {
+				if (active) setRole(data.user.role);
+			})
+			.catch(() => {
+				if (active) setRole(null);
+			});
+		return () => {
+			active = false;
+		};
+	}, []);
+
+	const visibleLinks = links.filter(
+		(link) =>
+			link.href !== "/administrators" || role === "OWNER" || role === "ADMIN",
+	);
 
 	return (
 		<aside
@@ -85,7 +112,7 @@ function SidebarInner({
 				{/* Navigation */}
 				<nav className="flex-1 overflow-y-auto p-4">
 					<div className="space-y-1">
-						{links.map(({ href, label, icon: Icon }) => {
+						{visibleLinks.map(({ href, label, icon: Icon }) => {
 							const isActive =
 								pathname === href ||
 								(href !== "/" && pathname?.startsWith(href));

@@ -26,14 +26,14 @@ router.post("/:id/cancel", requireAuth, cancelReservation);
 router.get(
 	"/",
 	requireAuth,
-	authorize(Roles.ADMIN, Roles.STAFF),
+	authorize(Roles.ADMIN, Roles.STAFF, Roles.RESERVATION_MANAGER),
 	getReservations,
 );
 
 router.put(
 	"/:id",
 	requireAuth,
-	authorize(Roles.ADMIN, Roles.STAFF),
+	authorize(Roles.ADMIN, Roles.STAFF, Roles.RESERVATION_MANAGER),
 	updateReservation,
 );
 

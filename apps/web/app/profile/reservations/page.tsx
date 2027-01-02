@@ -1,9 +1,11 @@
 "use client";
 
+import axios from "axios";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
 
 interface Reservation {
 	_id: string;
@@ -28,27 +30,16 @@ export default function MyReservationsPage() {
 	} | null>(null);
 
 	const load = useCallback(async () => {
-		const token = localStorage.getItem("token");
-		if (!token) {
-			router.push("/login");
-			return;
-		}
-
 		setLoading(true);
 		setError(null);
 		try {
-			const res = await fetch("/api/reservations/me", {
-				headers: {
-					"Content-Type": "application/json",
-					Authorization: `Bearer ${token}`,
-				},
-			});
-			if (!res.ok) {
-				throw new Error("Failed to load reservations");
-			}
-			const data = (await res.json()) as Reservation[];
+			const { data } = await api.get<Reservation[]>("/reservations/me");
 			setReservations(data);
 		} catch (err: unknown) {
+			if (axios.isAxiosError(err) && err.response?.status === 401) {
+				router.push("/login");
+				return;
+			}
 			setError(err instanceof Error ? err.message : "Failed to load");
 		} finally {
 			setLoading(false);
@@ -73,33 +64,9 @@ export default function MyReservationsPage() {
 	}, [reservations]);
 
 	const cancelReservation = async (id: string) => {
-		const token = localStorage.getItem("token");
-		if (!token) {
-			setCancelError({ id, message: "Sign in to cancel this reservation." });
-			return;
-		}
-
 		setCancelError(null);
 		try {
-			const response = await fetch(`/api/reservations/${id}/cancel`, {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					Authorization: `Bearer ${token}`,
-				},
-			});
-			if (!response.ok) {
-				const body = await response.json().catch(() => null);
-				setCancelError({
-					id,
-					message:
-						typeof body?.message === "string"
-							? body.message
-							: "Failed to cancel reservation.",
-				});
-				return;
-			}
-
+			await api.post(`/reservations/${id}/cancel`);
 			setReservations((previous) =>
 				previous.map((reservation) =>
 					reservation._id === id
@@ -110,7 +77,7 @@ export default function MyReservationsPage() {
 		} catch {
 			setCancelError({
 				id,
-				message: "Could not reach the server. Please try again.",
+				message: "Could not cancel this reservation. Please try again.",
 			});
 		}
 	};

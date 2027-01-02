@@ -12,9 +12,9 @@ const server = http.createServer(app);
 initSocket(server);
 
 /* ---------- MONGODB ---------- */
-if (!process.env.JWT_SECRET) {
-	console.error("❌ Missing JWT_SECRET");
-	throw new Error("Missing JWT_SECRET");
+if (Buffer.byteLength(process.env.JWT_SECRET || "") < 32) {
+	console.error("❌ JWT_SECRET must contain at least 32 bytes");
+	throw new Error("JWT_SECRET must contain at least 32 bytes");
 }
 
 const PORT = Number(process.env.PORT) || 4000;

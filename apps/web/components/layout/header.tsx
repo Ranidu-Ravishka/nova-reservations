@@ -19,6 +19,7 @@ import {
 	SheetTitle,
 	SheetTrigger,
 } from "@/components/ui/sheet";
+import { AUTH_STATE_CHANGED_EVENT, api } from "@/lib/api";
 import type { Hotel } from "@/types/hotel";
 
 /* ---------------- TYPES ---------------- */
@@ -66,18 +67,24 @@ export function Header() {
 	/* ---------------- LOAD USER ---------------- */
 
 	useEffect(() => {
-		const storedUser = localStorage.getItem("user");
-		if (!storedUser) return;
-		try {
-			const parsed = JSON.parse(storedUser) as Partial<UserType> | null;
-			if (parsed?.name && parsed?.email && parsed?.role) {
-				setUser(parsed as UserType);
-			} else {
-				localStorage.removeItem("user");
-			}
-		} catch {
-			localStorage.removeItem("user");
-		}
+		let active = true;
+		const loadUser = () => {
+			api
+				.get<{ user: UserType }>("/auth/me")
+				.then(({ data }) => {
+					if (active) setUser(data.user);
+				})
+				.catch(() => {
+					if (active) setUser(null);
+				});
+		};
+
+		loadUser();
+		window.addEventListener(AUTH_STATE_CHANGED_EVENT, loadUser);
+		return () => {
+			active = false;
+			window.removeEventListener(AUTH_STATE_CHANGED_EVENT, loadUser);
+		};
 	}, []);
 
 	/* ---------------- LOAD HOTELS ---------------- */
@@ -106,11 +113,14 @@ export function Header() {
 
 	/* ---------------- LOGOUT ---------------- */
 
-	const logout = () => {
-		localStorage.removeItem("token");
-		localStorage.removeItem("user");
-		setUser(null);
-		router.push("/login");
+	const logout = async () => {
+		try {
+			await api.post("/auth/logout");
+			setUser(null);
+			router.push("/login");
+		} catch (error) {
+			console.error("Unable to sign out", error);
+		}
 	};
 
 	const linkBase =
@@ -271,6 +281,12 @@ export function Header() {
 											>
 												My reservations
 											</Link>
+											<Link
+												href="/profile/security"
+												className="block rounded-xl px-3 py-2 text-sm text-charcoal hover:bg-cream"
+											>
+												Account security
+											</Link>
 											<button
 												type="button"
 												onClick={logout}
@@ -387,6 +403,17 @@ export function Header() {
 												>
 													<SheetClose asChild>
 														<Link href="/login">Login</Link>
+													</SheetClose>
+												</Button>
+												<Button
+													asChild
+													variant="outline"
+													className="rounded-full border-charcoal/20 bg-white text-charcoal hover:bg-cream"
+												>
+													<SheetClose asChild>
+														<Link href="/profile/security">
+															Account security
+														</Link>
 													</SheetClose>
 												</Button>
 												<Button

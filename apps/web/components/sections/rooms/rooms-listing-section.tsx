@@ -25,6 +25,60 @@ type AvailabilityResponse = {
 	availableRooms: number;
 };
 
+const roomImagePlaceholder = "/placeholder.svg";
+const configuredRoomImageHosts = new Set([
+	"drive.google.com",
+	"dynamic-media-cdn.tripadvisor.com",
+	"img.freepik.com",
+	"media.homesbydickerson.com",
+	"movenpickresortcamranh.com",
+	"sitecore-cd-imgr.shangri-la.com",
+]);
+
+function isAllowedRoomImageUrl(src: string): boolean {
+	try {
+		const url = new URL(src);
+		const allowedHost =
+			configuredRoomImageHosts.has(url.hostname) ||
+			url.hostname === "cloudfront.net" ||
+			url.hostname.endsWith(".cloudfront.net");
+
+		return (
+			url.protocol === "https:" &&
+			!url.port &&
+			!url.username &&
+			!url.password &&
+			allowedHost &&
+			(url.hostname !== "sitecore-cd-imgr.shangri-la.com" ||
+				url.pathname.startsWith("/MediaFiles/")) &&
+			(url.hostname !== "media.homesbydickerson.com" ||
+				url.pathname.startsWith("/390/"))
+		);
+	} catch {
+		return false;
+	}
+}
+
+function getRoomImageSources(images?: ImageSet | null): string[] {
+	const sources: string[] = [];
+	for (const image of [images?.listing, images?.hero]) {
+		if (typeof image !== "string") continue;
+		const src = image.trim();
+		if (!src) continue;
+		if (
+			(src.startsWith("/") && !src.startsWith("//")) ||
+			isAllowedRoomImageUrl(src)
+		) {
+			if (!sources.includes(src)) sources.push(src);
+		}
+	}
+
+	if (!sources.includes(roomImagePlaceholder)) {
+		sources.push(roomImagePlaceholder);
+	}
+	return sources;
+}
+
 export function RoomsListingSection() {
 	const searchParams = useSearchParams();
 	const hotelId = searchParams.get("hotel");
@@ -259,14 +313,26 @@ export function RoomsListingSection() {
 									<div className="relative aspect-[4/3] overflow-hidden bg-muted">
 										<Image
 											src={
-												room.images?.listing ||
-												room.images?.hero ||
-												"/placeholder.jpg"
+												getRoomImageSources(room.images)[0] ??
+												roomImagePlaceholder
 											}
+											data-fallback-index={0}
 											alt={room.name}
 											fill
 											sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
 											className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+											onError={(event) => {
+												const image = event.currentTarget;
+												const nextIndex =
+													Number(image.dataset.fallbackIndex ?? 0) + 1;
+												const nextSrc = getRoomImageSources(room.images)[
+													nextIndex
+												];
+												if (!nextSrc) return;
+												image.dataset.fallbackIndex = String(nextIndex);
+												image.srcset = "";
+												image.src = nextSrc;
+											}}
 										/>
 										{availabilityByRoom[room._id] !== undefined ? (
 											<span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1.5 text-xs font-medium text-charcoal shadow-sm">

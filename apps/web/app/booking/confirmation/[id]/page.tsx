@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
 
 interface Reservation {
 	_id: string;
@@ -27,23 +28,12 @@ export default function BookingConfirmationPage() {
 
 	useEffect(() => {
 		if (!reservationId) return;
-		const token = localStorage.getItem("token");
 
 		setLoading(true);
 		setError(null);
-		fetch(`/api/reservations/${reservationId}`, {
-			headers: {
-				"Content-Type": "application/json",
-				...(token ? { Authorization: `Bearer ${token}` } : {}),
-			},
-		})
-			.then(async (res) => {
-				if (!res.ok) {
-					throw new Error("Failed to load reservation");
-				}
-				return res.json();
-			})
-			.then(setReservation)
+		api
+			.get<Reservation>(`/reservations/${reservationId}`)
+			.then(({ data }) => setReservation(data))
 			.catch((err: unknown) => {
 				setError(err instanceof Error ? err.message : "Failed to load");
 			})

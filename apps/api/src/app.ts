@@ -15,22 +15,18 @@ import staffRoutes from "./routes/staff.routes";
 import transportRoutes from "./routes/transport.routes";
 import transportRequestRoutes from "./routes/transportRequest.routes";
 import userRoutes from "./routes/user.routes";
+import { csrfProtection, isAllowedOrigin } from "./services/auth.service";
 
 const app = express();
+app.set("trust proxy", 1);
 
 /* ---------------- CORS ---------------- */
 
-const ALLOWED_ORIGINS = [
-	"http://localhost:3000",
-	"http://127.0.0.1:3000",
-	"http://localhost:3001", // admin
-	"http://127.0.0.1:3001", // admin
-	process.env.FRONTEND_URL,
-].filter((origin): origin is string => Boolean(origin));
-
 app.use(
 	cors({
-		origin: ALLOWED_ORIGINS,
+		origin: (origin, callback) => {
+			callback(null, !origin || isAllowedOrigin(origin));
+		},
 		credentials: true,
 	}),
 );
@@ -38,6 +34,7 @@ app.use(
 /* ---------------- MIDDLEWARE ---------------- */
 
 app.use(express.json({ limit: "1mb" }));
+app.use(csrfProtection);
 
 /* ---------------- ROUTES ---------------- */
 

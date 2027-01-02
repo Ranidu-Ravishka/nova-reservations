@@ -10,8 +10,10 @@ const { Reservation } = require("../dist/models/Reservation.js");
 const { Room } = require("../dist/models/Room.js");
 const { Transport } = require("../dist/models/Transport.js");
 const { TransportRequest } = require("../dist/models/TransportRequest.js");
+const { AdminInvitation } = require("../dist/models/AdminInvitation.js");
 const { UserModel } = require("../dist/models/User.js");
 const { initSocket } = require("../dist/socket.js");
+const { hashSecret } = require("../dist/services/auth.service.js");
 
 const jwtSecret = "reservation-workflow-test-secret";
 const previousJwtSecret = process.env.JWT_SECRET;
@@ -287,4 +289,244 @@ test("customer reservations persist and authorized admins can view and manage th
 		(await Reservation.findById(created._id).lean()).status,
 		"CANCELLED",
 	);
+});
+
+test("customer registration cannot assign an admin role and issues an HttpOnly session", async () => {
+	const response = await fetch(`${baseUrl}/api/auth/register`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			name: "Cookie Customer",
+			email: "cookie-customer@example.test",
+			password: "strong-password-1",
+			confirmPassword: "strong-password-1",
+			role: "ADMIN",
+		}),
+	});
+	assert.equal(response.status, 201);
+	const result = await response.json();
+	assert.equal(result.user.role, "CUSTOMER");
+	assert.equal("token" in result, false);
+
+	const sessionCookie = response.headers.get("set-cookie");
+	assert.match(sessionCookie, /HttpOnly/i);
+	const sessionPair = sessionCookie.split(";")[0];
+	const currentUserResponse = await fetch(`${baseUrl}/api/auth/me`, {
+		headers: { Cookie: sessionPair },
+	});
+	assert.equal(currentUserResponse.status, 200);
+	assert.equal(
+		(await currentUserResponse.json()).user.email,
+		"cookie-customer@example.test",
+	);
+
+	const adminLoginResponse = await fetch(`${baseUrl}/api/auth/login`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			email: "cookie-customer@example.test",
+			password: "strong-password-1",
+			audience: "admin",
+		}),
+	});
+	assert.equal(adminLoginResponse.status, 403);
+
+	const csrfResponse = await fetch(`${baseUrl}/api/auth/csrf`);
+	const csrfToken = (await csrfResponse.json()).csrfToken;
+	const csrfCookie = csrfResponse.headers.get("set-cookie").split(";")[0];
+	const logoutResponse = await fetch(`${baseUrl}/api/auth/logout`, {
+		method: "POST",
+		headers: {
+			Cookie: `${sessionPair}; ${csrfCookie}`,
+			"X-CSRF-Token": csrfToken,
+		},
+	});
+	assert.equal(logoutResponse.status, 204);
+	const staleSessionResponse = await fetch(`${baseUrl}/api/auth/me`, {
+		headers: { Cookie: sessionPair },
+	});
+	assert.equal(staleSessionResponse.status, 401);
+});
+
+test("password reset tokens expire, are single-use, and invalidate previous sessions", async () => {
+	const resetToken = "one-time-reset-token-for-test";
+	const resetUser = await UserModel.create({
+		name: "Reset Customer",
+		email: "reset-customer@example.test",
+		password: "old-password-123",
+		role: "CUSTOMER",
+		passwordResetTokenHash: hashSecret(resetToken),
+		passwordResetExpiresAt: new Date(Date.now() + 60_000),
+	});
+
+	const loginResponse = await fetch(`${baseUrl}/api/auth/login`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			email: resetUser.email,
+			password: "old-password-123",
+		}),
+	});
+	assert.equal(loginResponse.status, 200);
+	const oldSession = loginResponse.headers.get("set-cookie").split(";")[0];
+
+	const resetResponse = await fetch(`${baseUrl}/api/auth/reset-password`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			token: resetToken,
+			password: "new-password-456",
+			confirmPassword: "new-password-456",
+		}),
+	});
+	assert.equal(resetResponse.status, 200);
+
+	const replayResponse = await fetch(`${baseUrl}/api/auth/reset-password`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			token: resetToken,
+			password: "another-password-1",
+			confirmPassword: "another-password-1",
+		}),
+	});
+	assert.equal(replayResponse.status, 400);
+
+	const oldSessionResponse = await fetch(`${baseUrl}/api/auth/me`, {
+		headers: { Cookie: oldSession },
+	});
+	assert.equal(oldSessionResponse.status, 401);
+
+	const newLoginResponse = await fetch(`${baseUrl}/api/auth/login`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			email: resetUser.email,
+			password: "new-password-456",
+		}),
+	});
+	assert.equal(newLoginResponse.status, 200);
+
+	const expiredToken = "expired-reset-token-for-test";
+	await UserModel.updateOne(
+		{ _id: resetUser._id },
+		{
+			$set: {
+				passwordResetTokenHash: hashSecret(expiredToken),
+				passwordResetExpiresAt: new Date(Date.now() - 1000),
+			},
+		},
+	);
+	const expiredResponse = await fetch(`${baseUrl}/api/auth/reset-password`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			token: expiredToken,
+			password: "another-password-1",
+			confirmPassword: "another-password-1",
+		}),
+	});
+	assert.equal(expiredResponse.status, 400);
+});
+
+test("administrator invitations are hashed, single-use, and cannot be managed by customers", async () => {
+	const customerAccessResponse = await fetch(
+		`${baseUrl}/api/admin/administrators`,
+		{ headers: authorization(customer) },
+	);
+	assert.equal(customerAccessResponse.status, 403);
+
+	const customerInviteResponse = await fetch(
+		`${baseUrl}/api/admin/invitations`,
+		{
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				...authorization(customer),
+			},
+			body: JSON.stringify({
+				email: "forged-admin@example.test",
+				role: "ADMIN",
+			}),
+		},
+	);
+	assert.equal(customerInviteResponse.status, 403);
+
+	const token = "one-time-admin-invitation-token";
+	const invitation = await AdminInvitation.create({
+		email: "invited-admin@example.test",
+		tokenHash: hashSecret(token),
+		role: "ADMIN",
+		invitedBy: admin._id,
+		expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+	});
+	assert.notEqual(invitation.tokenHash, token);
+
+	const acceptedResponse = await fetch(
+		`${baseUrl}/api/auth/admin/invitations/accept`,
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				token,
+				name: "Invited Administrator",
+				password: "invited-password-123",
+				confirmPassword: "invited-password-123",
+			}),
+		},
+	);
+	assert.equal(acceptedResponse.status, 201);
+	const accepted = await acceptedResponse.json();
+	assert.equal(accepted.user.role, "ADMIN");
+	assert.equal("token" in accepted, false);
+	assert.equal(await AdminInvitation.findById(invitation._id), null);
+
+	const replayResponse = await fetch(
+		`${baseUrl}/api/auth/admin/invitations/accept`,
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				token,
+				name: "Invited Administrator",
+				password: "invited-password-123",
+				confirmPassword: "invited-password-123",
+			}),
+		},
+	);
+	assert.equal(replayResponse.status, 400);
+});
+
+test("legacy bearer sessions stop working after role or account-status changes", async () => {
+	const originalRole = customer.role;
+	const originalStatus = customer.status;
+	const headers = authorization(customer);
+
+	try {
+		const validResponse = await fetch(`${baseUrl}/api/auth/me`, { headers });
+		assert.equal(validResponse.status, 200);
+
+		await UserModel.updateOne(
+			{ _id: customer._id },
+			{ $set: { role: "RESERVATION_MANAGER" } },
+		);
+		const changedRoleResponse = await fetch(`${baseUrl}/api/auth/me`, {
+			headers,
+		});
+		assert.equal(changedRoleResponse.status, 401);
+
+		await UserModel.updateOne(
+			{ _id: customer._id },
+			{ $set: { role: originalRole, status: "INACTIVE" } },
+		);
+		const inactiveResponse = await fetch(`${baseUrl}/api/auth/me`, {
+			headers,
+		});
+		assert.equal(inactiveResponse.status, 401);
+	} finally {
+		await UserModel.updateOne(
+			{ _id: customer._id },
+			{ $set: { role: originalRole, status: originalStatus } },
+		);
+	}
 });

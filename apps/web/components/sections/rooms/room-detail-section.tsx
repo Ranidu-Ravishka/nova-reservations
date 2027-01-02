@@ -132,15 +132,21 @@ export default function RoomDetailSection({
 	const confirmBooking = async () => {
 		if (!summary) return;
 
-		if (!localStorage.getItem("token")) {
-			const query = new URLSearchParams({
-				checkIn,
-				checkOut,
-				adults: String(adults),
-			});
-			router.push(
-				`/login?redirect=${encodeURIComponent(`/rooms/${room._id}?${query.toString()}`)}`,
-			);
+		try {
+			await api.get("/auth/me");
+		} catch (error) {
+			if (!isAxiosError(error) || error.response?.status === 401) {
+				const query = new URLSearchParams({
+					checkIn,
+					checkOut,
+					adults: String(adults),
+				});
+				router.push(
+					`/login?redirect=${encodeURIComponent(`/rooms/${room._id}?${query.toString()}`)}`,
+				);
+				return;
+			}
+			setError("Could not verify your session. Please try again.");
 			return;
 		}
 

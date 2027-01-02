@@ -208,7 +208,10 @@ export const getReservationById = async (
 				? reservation.userId
 				: reservation.userId?._id?.toString();
 
-		if (ownerId !== req.user.id && !["ADMIN", "STAFF"].includes(role || "")) {
+		if (
+			ownerId !== req.user.id &&
+			!["OWNER", "ADMIN", "STAFF", "RESERVATION_MANAGER"].includes(role || "")
+		) {
 			return res.status(403).json({ message: "Access denied" });
 		}
 
@@ -344,7 +347,9 @@ export const cancelReservation = async (
 
 		const role = req.user.role?.toUpperCase();
 		const isOwner = reservation.userId.toString() === req.user.id;
-		const isAdmin = ["ADMIN", "STAFF"].includes(role || "");
+		const isAdmin = ["OWNER", "ADMIN", "STAFF", "RESERVATION_MANAGER"].includes(
+			role || "",
+		);
 
 		if (!isOwner && !isAdmin) {
 			return res.status(403).json({ message: "Access denied" });

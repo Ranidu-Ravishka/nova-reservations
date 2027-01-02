@@ -4,53 +4,54 @@ import { API_BASE_URL } from "./config";
 /* ---------------- AXIOS INSTANCE ---------------- */
 
 export const api = axios.create({
-	baseURL: `${API_BASE_URL}/api`,
+	baseURL: typeof window === "undefined" ? `${API_BASE_URL}/api` : "/api",
+	withCredentials: true,
 });
 
+export const AUTH_STATE_CHANGED_EVENT = "nova:auth-state-changed";
+
+export function notifyAuthStateChanged(): void {
+	if (typeof window !== "undefined") {
+		window.dispatchEvent(new Event(AUTH_STATE_CHANGED_EVENT));
+	}
+}
+
+let csrfToken: string | null = null;
+let csrfRequest: Promise<string> | null = null;
+
 api.interceptors.request.use(
-	(config: InternalAxiosRequestConfig) => {
-		if (typeof window !== "undefined") {
-			const token = localStorage.getItem("token");
-			if (token) {
-				config.headers.Authorization = `Bearer ${token}`;
+	async (config: InternalAxiosRequestConfig) => {
+		const method = config.method?.toUpperCase();
+		if (
+			typeof window !== "undefined" &&
+			method &&
+			!["GET", "HEAD", "OPTIONS"].includes(method)
+		) {
+			if (!csrfToken) {
+				csrfRequest ??= api
+					.get<{ csrfToken: string }>("/auth/csrf")
+					.then(({ data }) => data.csrfToken)
+					.finally(() => {
+						csrfRequest = null;
+					});
+				csrfToken = await csrfRequest;
 			}
+			config.headers.set("X-CSRF-Token", csrfToken);
 		}
 		return config;
 	},
 	(error) => Promise.reject(error),
 );
 
-// Standardize auth failure handling
-api.interceptors.response.use(
-	(response) => response,
-	(error) => {
-		const status = error?.response?.status;
-		if (typeof window !== "undefined" && (status === 401 || status === 403)) {
-			try {
-				localStorage.removeItem("token");
-			} catch {
-				// ignore storage errors (e.g., disabled storage, security restrictions)
-			}
-		}
-		return Promise.reject(error);
-	},
-);
-
 /* ---------------- AUTH ---------------- */
 
 export async function loginUser(email: string, password: string) {
-	const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ email, password }),
+	const res = await api.post("/auth/login", {
+		email,
+		password,
+		audience: "customer",
 	});
-
-	if (!res.ok) {
-		const err = await res.json();
-		throw new Error(err.message || "Login failed");
-	}
-
-	return res.json();
+	return res.data;
 }
 
 /* ---------------- HOTELS ---------------- */

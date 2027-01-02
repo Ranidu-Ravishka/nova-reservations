@@ -21,12 +21,18 @@ This workspace hosts three primary applications:
 
 ### Environment Variables
 
-Create `.env` files in app folders or export shell variables as needed:
+Copy the example files for local development, then set the values in each app:
 
-- NEXT_PUBLIC_API_BASE_URL (web) → default: http://localhost:4000
-- NEXT_PUBLIC_API_URL (admin) → default: http://localhost:4000
-- MONGO_URI (api) → your MongoDB connection string
-- PORT (api) → default: 4000
+```bash
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+cp apps/admin/.env.example apps/admin/.env.local
+```
+
+The API example includes MongoDB, JWT, allowed origins, Google Identity Services,
+initial-owner setup, and SMTP settings. The web and admin examples contain only
+public API and Google client IDs. Never put SMTP passwords, JWT secrets, or
+Google client secrets in a `NEXT_PUBLIC_*` variable.
 
 ### Quick Start
 
@@ -43,7 +49,9 @@ pnpm --filter web dev
 
 ### Notes
 
-- Admin requires `admin_token` in localStorage (set on login) for protected routes.
+- Browser sessions use an HttpOnly cookie and CSRF protection; auth tokens are not
+  stored in browser local storage. Each Next.js app proxies browser API requests
+  through its own same-origin `/api` route.
 - Web app listens for `availability:update` events to show live room availability.
 - API emits `reservation:status` on updates to keep admin views in sync.
 
@@ -122,22 +130,16 @@ and fails with a sanitized diagnostic instead of attempting a broken SRV lookup.
 
 ### 2) Environment configuration
 
-Create an `.env` file in `apps/api`:
-
-```env
-MONGO_URI="your-mongodb-connection-string"
-JWT_SECRET="your-secure-jwt-secret"
-PORT=4000
-FRONTEND_URL="http://localhost:3000"
-```
-
-`FRONTEND_URL` adds the customer frontend origin to the API's CORS allowlist.
-
-Optionally, set frontend API URL in `apps/web/.env.local` and `apps/admin/.env.local` (recommended for deployment):
-
-```env
-NEXT_PUBLIC_API_URL="http://localhost:4000"
-```
+Copy the example environment files as shown above. Set `MONGO_URI` and generate
+a `JWT_SECRET` with at least 32 random bytes (for example,
+`openssl rand -base64 48`) in `apps/api/.env` before starting the API. Set
+`INITIAL_ADMIN_SETUP_SECRET` to a separate random value of at least 32 bytes when
+using the one-time owner setup flow. For local Google sign-in,
+configure a Google OAuth 2.0 Web client with JavaScript origins
+`http://localhost:3000` and `http://localhost:3001`; set its client ID in the API,
+web, and admin environments. No OAuth redirect URI is used: the browser sends a
+Google ID token to the API, which verifies its signature, issuer, audience, and
+expiration.
 
 ### 3) Start development
 
@@ -232,7 +234,55 @@ Available route groups (REST):
 - `/payments`
 - `/availability`
 
-Authentication uses JWT (`Authorization: Bearer <token>`); admin-only routes enforce role checks via RBAC middleware.
+The API uses signed JWT sessions and backend-enforced role checks.
+
+Browser authentication is delivered through a secure, HttpOnly session cookie.
+The API still accepts signed bearer tokens for existing non-browser clients during
+the transition. Public customer registration always creates a `CUSTOMER`; the
+client cannot request an administrative role.
+
+### Authentication and administrator onboarding
+
+- `GET /api/auth/csrf` initializes the CSRF token.
+- `POST /api/auth/register` creates customer accounts only.
+- `POST /api/auth/login` accepts an `audience` of `customer` or `admin`.
+- `POST /api/auth/google` accepts a Google ID token verified by the API.
+- `GET /api/auth/me` returns the signed-in account.
+- `POST /api/auth/logout` clears the browser session.
+- `POST /api/auth/forgot-password` returns a generic recovery response.
+- `POST /api/auth/reset-password` accepts a single-use token valid for 30 minutes.
+- `POST /api/auth/google/link` links a verified Google identity to the current
+  account only when the email addresses match.
+- `GET /api/auth/admin/setup-status` reveals only whether initial setup is
+  available; `POST /api/auth/admin/setup` requires the one-time setup secret.
+- `POST /api/auth/admin/invitations/accept` accepts a valid single-use invitation.
+- `GET /api/admin/administrators`, `POST /api/admin/invitations`, and
+  `PATCH /api/admin/administrators/:id` are restricted to owners and admins.
+
+Administrator invitations are stored as SHA-256 token hashes and expire after
+48 hours. Roles are `OWNER`, `ADMIN`, `RESERVATION_MANAGER`, `STAFF`, and
+`CUSTOMER`; only owners and admins can manage administrator access. The initial
+setup endpoint is available only when there are no administrator accounts and
+`INITIAL_ADMIN_SETUP_SECRET` is configured. Existing customer and administrator
+records are retained. Password-based accounts do not require app-level email
+verification; Google sign-in requires a Google-verified email address.
+
+### Deployment configuration
+
+- **Railway API:** configure `MONGO_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`,
+  `WEB_APP_URL`, `ADMIN_APP_URL`, `ALLOWED_ORIGINS`, `GOOGLE_CLIENT_ID`,
+  `INITIAL_ADMIN_SETUP_SECRET`, and the `SMTP_*`/`EMAIL_FROM` settings. Use the
+  production Vercel origins exactly; keep secrets only in Railway variables.
+- **Vercel web and admin:** set `NEXT_PUBLIC_API_URL` to the Railway API URL and
+  `NEXT_PUBLIC_GOOGLE_CLIENT_ID` to the Google web client ID. The API URL is used
+  by the app's server-side proxy; browser calls remain same-origin so session
+  cookies are first-party. Register each production Vercel domain as an
+  authorized JavaScript origin in Google Cloud.
+- Production API cookies use `Secure` and `SameSite=None`; local development uses
+  `SameSite=Lax`. The cookie is host-only and is set on the corresponding Vercel
+  app by its API proxy, so `Domain` must not be configured manually.
+- The API uses an in-memory rate-limit store. Configure a shared store before
+  running multiple API replicas so limits remain consistent across instances.
 
 The API starts listening only after MongoDB connects, and `/api/health` reports unhealthy
 while the database is disconnected.

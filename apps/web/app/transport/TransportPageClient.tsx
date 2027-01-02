@@ -218,7 +218,7 @@ export default function TransportPageClient({
 			<section className="relative overflow-hidden">
 				<div className="absolute inset-0">
 					<Image
-						src="https://movenpickresortcamranh.com/wp-content/uploads/2022/06/Untitled-design-14.png"
+						src="https://altajdubai.com/wp-content/uploads/2026/09/blog-hotel-banner.jpg.jpeg.webp"
 						alt="Luxury chauffeur transport"
 						fill
 						priority

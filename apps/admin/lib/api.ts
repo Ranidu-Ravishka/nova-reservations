@@ -8,47 +8,35 @@ export const API_BASE_URL =
 /* ---------------- AXIOS INSTANCE ---------------- */
 
 export const api = axios.create({
-	baseURL: `${API_BASE_URL}/api`,
+	baseURL: "/api",
 	withCredentials: true, // required if you use cookies or sessions
 });
+
+let csrfToken: string | null = null;
+let csrfRequest: Promise<string> | null = null;
 
 /* ---------------- REQUEST INTERCEPTOR ---------------- */
 
 api.interceptors.request.use(
-	(config: InternalAxiosRequestConfig) => {
-		if (typeof window !== "undefined") {
-			const token = localStorage.getItem("admin_token");
-			if (token) {
-				config.headers.Authorization = `Bearer ${token}`;
+	async (config: InternalAxiosRequestConfig) => {
+		const method = config.method?.toUpperCase();
+		if (
+			typeof window !== "undefined" &&
+			method &&
+			!["GET", "HEAD", "OPTIONS"].includes(method)
+		) {
+			if (!csrfToken) {
+				csrfRequest ??= api
+					.get<{ csrfToken: string }>("/auth/csrf")
+					.then(({ data }) => data.csrfToken)
+					.finally(() => {
+						csrfRequest = null;
+					});
+				csrfToken = await csrfRequest;
 			}
+			config.headers.set("X-CSRF-Token", csrfToken);
 		}
 		return config;
 	},
 	(error) => Promise.reject(error),
-);
-
-/* ---------------- RESPONSE INTERCEPTOR ---------------- */
-
-api.interceptors.response.use(
-	(response) => response,
-	(error) => {
-		const status = error?.response?.status;
-
-		if (typeof window !== "undefined" && (status === 401 || status === 403)) {
-			try {
-				localStorage.removeItem("admin_token");
-			} catch {
-				// ignore
-			}
-
-			// redirect to admin login (preserve return path)
-			const next =
-				window.location.pathname && window.location.pathname !== "/"
-					? `/?next=${encodeURIComponent(window.location.pathname)}`
-					: "/";
-			window.location.assign(next);
-		}
-
-		return Promise.reject(error);
-	},
 );

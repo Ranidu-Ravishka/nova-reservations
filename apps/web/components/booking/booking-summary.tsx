@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
 
 type Reservation = {
 	_id: string;
@@ -21,23 +22,9 @@ type CreatePaymentResponse = {
 
 export default function BookingSummary({ reservation }: BookingSummaryProps) {
 	const payWithPaypal = async () => {
-		const token = localStorage.getItem("token");
-		const res = await fetch("/api/payments", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				...(token ? { Authorization: `Bearer ${token}` } : {}),
-			},
-			body: JSON.stringify({
-				reservationId: reservation._id,
-			}),
+		const { data } = await api.post<CreatePaymentResponse>("/payments", {
+			reservationId: reservation._id,
 		});
-
-		if (!res.ok) {
-			throw new Error("Failed to create PayPal payment");
-		}
-
-		const data: CreatePaymentResponse = await res.json();
 		if (!data?.approvalUrl) {
 			throw new Error("PayPal approval URL missing");
 		}

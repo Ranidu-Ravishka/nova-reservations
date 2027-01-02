@@ -22,6 +22,21 @@ const nextConfig = {
 				protocol: "https",
 				hostname: "img.freepik.com",
 			},
+			{
+				protocol: "https",
+				hostname: "sitecore-cd-imgr.shangri-la.com",
+				pathname: "/MediaFiles/**",
+			},
+			{
+				protocol: "https",
+				hostname: "media.homesbydickerson.com",
+				pathname: "/390/**",
+			},
+			{
+				protocol: "https",
+				hostname: "altajdubai.com",
+				pathname: "/wp-content/uploads/**",
+			},
 		],
 	},
 };

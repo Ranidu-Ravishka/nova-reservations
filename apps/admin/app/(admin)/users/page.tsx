@@ -80,7 +80,7 @@ export default function UsersPage() {
 				description="Manage customer and staff accounts"
 			/>
 
-			<div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 				<Card className="luxury-card">
 					<CardContent className="p-5">
 						<p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
@@ -95,16 +95,6 @@ export default function UsersPage() {
 							Staff Members
 						</p>
 						<p className="text-3xl font-display mt-2">{staffCount}</p>
-					</CardContent>
-				</Card>
-				<Card className="luxury-card">
-					<CardContent className="p-5">
-						<p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
-							Admins
-						</p>
-						<p className="text-3xl font-display mt-2">
-							{users.filter((user) => user.role === "ADMIN").length}
-						</p>
 					</CardContent>
 				</Card>
 			</div>

@@ -3,6 +3,7 @@
 import { Loader2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 
 export default function AdminAuthGate({
 	children,
@@ -14,14 +15,30 @@ export default function AdminAuthGate({
 	const [ready, setReady] = useState(false);
 
 	useEffect(() => {
-		// Guard against brief flashes: only render children after token check.
-		const token = localStorage.getItem("admin_token");
-		if (!token) {
-			const next = pathname ? `/?next=${encodeURIComponent(pathname)}` : "/";
-			router.replace(next);
-			return;
-		}
-		setReady(true);
+		let active = true;
+		api
+			.get<{ user: { role: string } }>("/auth/me")
+			.then(({ data }) => {
+				if (
+					!["OWNER", "ADMIN", "RESERVATION_MANAGER"].includes(data.user.role)
+				) {
+					throw new Error(
+						"This account is not authorized for the admin console",
+					);
+				}
+				if (active) setReady(true);
+			})
+			.catch(() => {
+				if (active) {
+					const next = pathname
+						? `/?next=${encodeURIComponent(pathname)}`
+						: "/";
+					router.replace(next);
+				}
+			});
+		return () => {
+			active = false;
+		};
 	}, [router, pathname]);
 
 	if (!ready) {

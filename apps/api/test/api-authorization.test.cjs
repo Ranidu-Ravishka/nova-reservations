@@ -3,6 +3,7 @@ const http = require("node:http");
 const { after, before, test } = require("node:test");
 const jwt = require("jsonwebtoken");
 const app = require("../dist/app.js").default;
+const { UserModel } = require("../dist/models/User.js");
 const { Reservation } = require("../dist/models/Reservation.js");
 const {
 	getPayPalBaseUrl,
@@ -11,11 +12,22 @@ const {
 } = require("../dist/services/paypal.service.js");
 
 const jwtSecret = "api-authorization-test-secret";
+const usersById = new Map();
+const roleIds = {
+	CUSTOMER: "000000000000000000000001",
+	ADMIN: "000000000000000000000002",
+};
+const originalFindById = UserModel.findById;
 let server;
 let baseUrl;
 
 before(async () => {
 	process.env.JWT_SECRET = jwtSecret;
+	UserModel.findById = function (id) {
+		const user = usersById.get(id.toString());
+		if (!user) return originalFindById.call(this, id);
+		return { select: async () => user };
+	};
 	server = http.createServer(app);
 	await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 	const address = server.address();
@@ -26,11 +38,19 @@ after(async () => {
 	await new Promise((resolve, reject) => {
 		server.close((error) => (error ? reject(error) : resolve()));
 	});
+	UserModel.findById = originalFindById;
 	delete process.env.JWT_SECRET;
 });
 
 function authorization(role) {
-	const token = jwt.sign({ id: "000000000000000000000001", role }, jwtSecret);
+	const id = roleIds[role] || roleIds.CUSTOMER;
+	usersById.set(id, {
+		_id: id,
+		role,
+		status: "ACTIVE",
+		sessionVersion: 0,
+	});
+	const token = jwt.sign({ id, role }, jwtSecret);
 	return { Authorization: `Bearer ${token}` };
 }
 

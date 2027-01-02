@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
+import { api } from "@/lib/api";
 
 function PaymentSuccessContent() {
 	const params = useSearchParams();
@@ -17,21 +18,13 @@ function PaymentSuccessContent() {
 			return;
 		}
 
-		const token = localStorage.getItem("token");
-		fetch("/api/payments/execute", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				...(token ? { Authorization: `Bearer ${token}` } : {}),
-			},
-			body: JSON.stringify({
+		api
+			.post("/payments/execute", {
 				paymentId,
 				PayerID: payerId,
 				reservationId,
-			}),
-		})
-			.then((response) => {
-				if (!response.ok) throw new Error("Payment execution failed");
+			})
+			.then(() => {
 				router.push(`/booking/confirmation/${reservationId}`);
 			})
 			.catch(() => router.push("/profile/reservations"));

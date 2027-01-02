@@ -1,511 +1,281 @@
 "use client";
 
-import { Eye, EyeOff, Loader2, Mail, Shield, User } from "lucide-react";
-import Image from "next/image";
+import axios from "axios";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { AuthShell } from "@/components/auth/AuthShell";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api } from "@/lib/api";
+import { api, notifyAuthStateChanged } from "@/lib/api";
 
-const BACKGROUND_IMAGE_URL =
-	"https://www.travelplusstyle.com/wp-content/uploads/2024/09/Amanwella1-Sri-Lanka-Main-Swimming-Pool_1369.jpg";
-
-function isValidEmail(value: string) {
-	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
-}
-
-function getRegisterErrors(form: {
-	name: string;
-	email: string;
-	password: string;
-	confirmPassword: string;
-}) {
-	const errors: Partial<Record<keyof typeof form, string>> = {};
-
-	if (!form.name.trim()) errors.name = "Full name is required";
-	else if (form.name.trim().length < 2)
-		errors.name = "Name must be at least 2 characters";
-
-	if (!form.email.trim()) errors.email = "Email is required";
-	else if (!isValidEmail(form.email))
-		errors.email = "Enter a valid email address";
-
-	if (!form.password) errors.password = "Password is required";
-	else if (form.password.length < 8)
-		errors.password = "Password must be at least 8 characters";
-
-	if (!form.confirmPassword)
-		errors.confirmPassword = "Please confirm your password";
-	else if (form.confirmPassword !== form.password)
-		errors.confirmPassword = "Passwords do not match";
-
-	return errors;
+function getMessage(error: unknown, fallback: string): string {
+	return axios.isAxiosError<{ message?: string }>(error)
+		? error.response?.data?.message || fallback
+		: fallback;
 }
 
 function RegisterContent() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
-
-	const nameRef = useRef<HTMLInputElement | null>(null);
-	const emailRef = useRef<HTMLInputElement | null>(null);
-	const passwordRef = useRef<HTMLInputElement | null>(null);
-	const confirmPasswordRef = useRef<HTMLInputElement | null>(null);
-
-	const [loading, setLoading] = useState(false);
-	const [error, setError] = useState("");
-	const [showPassword, setShowPassword] = useState(false);
-	const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-	const [checkingAuth, setCheckingAuth] = useState(true);
-
-	const [form, setForm] = useState({
-		name: "",
-		email: "",
-		password: "",
-		confirmPassword: "",
-	});
-	const [touched, setTouched] = useState({
-		name: false,
-		email: false,
-		password: false,
-		confirmPassword: false,
-	});
-
 	const redirect = useMemo(() => {
 		const raw = searchParams.get("redirect") || "/";
-		if (!raw.startsWith("/")) return "/";
-		if (raw.startsWith("/login") || raw.startsWith("/register")) return "/";
-		return raw;
+		return raw.startsWith("/") &&
+			!raw.startsWith("//") &&
+			!raw.startsWith("/\\") &&
+			!raw.startsWith("/login") &&
+			!raw.startsWith("/register")
+			? raw
+			: "/";
 	}, [searchParams]);
-	const fieldErrors = useMemo(() => getRegisterErrors(form), [form]);
+
+	const [name, setName] = useState("");
+	const [email, setEmail] = useState("");
+	const [password, setPassword] = useState("");
+	const [confirmPassword, setConfirmPassword] = useState("");
+	const [showPassword, setShowPassword] = useState(false);
+	const [showConfirmation, setShowConfirmation] = useState(false);
+	const [loading, setLoading] = useState(false);
+	const [checkingSession, setCheckingSession] = useState(true);
+	const [error, setError] = useState("");
 
 	useEffect(() => {
-		try {
-			const token = localStorage.getItem("token");
-			const storedUser = localStorage.getItem("user");
-			if (token && storedUser) {
-				const parsed = JSON.parse(storedUser) as {
-					email?: string;
-					name?: string;
-					role?: string;
-				} | null;
-				if (parsed?.email && parsed?.name && parsed?.role) {
-					router.replace(redirect);
-					return;
-				}
-			}
-		} catch {
-			// ignore parse/storage errors
-		}
-		try {
-			localStorage.removeItem("token");
-			localStorage.removeItem("user");
-		} catch {
-			// ignore storage errors
-		}
-		setCheckingAuth(false);
+		let active = true;
+		api
+			.get("/auth/me")
+			.then(() => {
+				if (active) router.replace(redirect);
+			})
+			.catch(() => {
+				if (active) setCheckingSession(false);
+			});
+		return () => {
+			active = false;
+		};
 	}, [redirect, router]);
 
-	useEffect(() => {
-		if (!checkingAuth) {
-			nameRef.current?.focus();
+	const passwordStrength = useMemo(() => {
+		if (!password) return { label: "Use at least 8 characters", width: "w-0" };
+		const criteria = [
+			password.length >= 12,
+			/[a-z]/.test(password) && /[A-Z]/.test(password),
+			/\d/.test(password),
+			/[^\w\s]/.test(password),
+		].filter(Boolean).length;
+		if (password.length >= 12 && criteria >= 3) {
+			return { label: "Strong password", width: "w-full" };
 		}
-	}, [checkingAuth]);
+		if (password.length >= 8 && criteria >= 2) {
+			return { label: "Good password", width: "w-2/3" };
+		}
+		return { label: "Could be stronger", width: "w-1/3" };
+	}, [password]);
 
-	const submit = async (e: React.FormEvent) => {
-		e.preventDefault();
+	async function submit(event: React.FormEvent<HTMLFormElement>) {
+		event.preventDefault();
 		setError("");
-		setTouched({
-			name: true,
-			email: true,
-			password: true,
-			confirmPassword: true,
-		});
-
-		const errors = getRegisterErrors(form);
-		if (errors.name) {
-			nameRef.current?.focus();
+		if (name.trim().length < 2) {
+			setError("Enter your full name.");
 			return;
 		}
-		if (errors.email) {
-			emailRef.current?.focus();
+		if (password !== confirmPassword) {
+			setError("Your passwords do not match.");
 			return;
 		}
-		if (errors.password) {
-			passwordRef.current?.focus();
-			return;
-		}
-		if (errors.confirmPassword) {
-			confirmPasswordRef.current?.focus();
+		if (new TextEncoder().encode(password).length > 72) {
+			setError("Password must be 72 bytes or fewer.");
 			return;
 		}
 
 		setLoading(true);
-
 		try {
-			const res = await api.post("/auth/register", {
-				name: form.name,
-				email: form.email,
-				password: form.password,
+			await api.post("/auth/register", {
+				name: name.trim(),
+				email: email.trim(),
+				password,
+				confirmPassword,
 			});
-
-			localStorage.setItem("token", res.data.token);
-			localStorage.setItem("user", JSON.stringify(res.data.user));
-
+			notifyAuthStateChanged();
 			router.push(redirect);
-		} catch (err: unknown) {
-			if (err && typeof err === "object" && "response" in err) {
-				// @ts-expect-error axios error
-				setError(err.response?.data?.message || "Registration failed");
-			} else {
-				setError("Registration failed");
-			}
+		} catch (cause: unknown) {
+			setError(getMessage(cause, "Registration failed. Please try again."));
 		} finally {
 			setLoading(false);
 		}
-	};
+	}
 
-	if (checkingAuth) {
+	async function signUpWithGoogle(credential: string) {
+		setLoading(true);
+		setError("");
+		try {
+			await api.post("/auth/google", {
+				credential,
+				audience: "customer",
+			});
+			notifyAuthStateChanged();
+			router.push(redirect);
+		} catch (cause: unknown) {
+			setError(getMessage(cause, "Google sign-up failed. Please try again."));
+		} finally {
+			setLoading(false);
+		}
+	}
+
+	if (checkingSession) {
 		return (
-			<div className="min-h-screen pt-24 flex items-center justify-center bg-charcoal">
-				<div className="text-white">Loading...</div>
-			</div>
+			<main className="grid min-h-[calc(100dvh-5rem)] place-items-center bg-cream">
+				<p className="text-sm text-muted-foreground" aria-live="polite">
+					Checking your session…
+				</p>
+			</main>
 		);
 	}
 
 	return (
-		<div className="relative min-h-screen pt-24 flex items-center justify-center overflow-hidden bg-charcoal">
-			<div
-				className="absolute inset-0 auth-motion auth-bg"
-				style={{
-					backgroundImage: `url(${BACKGROUND_IMAGE_URL})`,
-					backgroundPosition: "center",
-					backgroundSize: "cover",
-					filter: "saturate(1.05)",
-				}}
-			/>
-			<div className="absolute inset-0 bg-linear-to-b from-black/55 via-black/45 to-black/70" />
-			<div
-				aria-hidden="true"
-				className="absolute -top-40 -left-40 h-144 w-xl rounded-full bg-gold/20 blur-3xl auth-motion auth-float"
-			/>
-			<div
-				aria-hidden="true"
-				className="absolute -bottom-48 -right-48 h-168 w-xl rounded-full bg-white/10 blur-3xl auth-motion auth-float auth-float--slow auth-float--reverse"
-			/>
-
-			<div className="relative w-full px-4">
-				<div className="mx-auto w-full max-w-md">
-					<div className="rounded-3xl border border-white/15 bg-white/10 p-8 shadow-[0_20px_60px_rgba(0,0,0,0.45)] backdrop-blur-2xl sm:p-10">
-						<div className="mb-8 flex flex-col items-center text-center">
-							<Link href="/" className="">
-								<Image
-									src="https://drive.google.com/uc?export=view&id=157D1c8TFTpM1ivRzzrCvkvAiFVpxdiIb"
-									alt="NOVA"
-									width={80}
-									height={80}
-									priority
-								/>
-							</Link>
-
-							<h1 className="mt-5 text-3xl font-serif font-semibold text-white">
-								Create your account
-							</h1>
-							<p className="mt-2 text-sm text-white/70">
-								Join NOVA luxury experiences in minutes.
-							</p>
-						</div>
-
-						{error && (
-							<div
-								role="alert"
-								className="mb-5 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
-							>
-								{error}
-							</div>
-						)}
-
-						<form onSubmit={submit} className="space-y-5" noValidate>
-							<div className="space-y-2">
-								<Label htmlFor="name" className="text-white/85">
-									Full name
-								</Label>
-								<div className="relative">
-									<User
-										aria-hidden="true"
-										className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/55"
-									/>
-									<Input
-										ref={nameRef}
-										id="name"
-										autoComplete="name"
-										placeholder="Your name"
-										value={form.name}
-										onChange={(e) => setForm({ ...form, name: e.target.value })}
-										onBlur={() => setTouched((t) => ({ ...t, name: true }))}
-										aria-invalid={touched.name && !!fieldErrors.name}
-										aria-describedby={
-											touched.name && fieldErrors.name
-												? "name-error"
-												: undefined
-										}
-										className="h-12 border-white/15 bg-white/10 pl-10 text-white placeholder:text-white/50 shadow-sm focus-visible:ring-gold/40"
-									/>
-								</div>
-								{touched.name && fieldErrors.name && (
-									<p
-										id="name-error"
-										className="text-sm text-red-200"
-										aria-live="polite"
-									>
-										{fieldErrors.name}
-									</p>
-								)}
-							</div>
-
-							<div className="space-y-2">
-								<Label htmlFor="email" className="text-white/85">
-									Email
-								</Label>
-								<div className="relative">
-									<Mail
-										aria-hidden="true"
-										className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/55"
-									/>
-									<Input
-										ref={emailRef}
-										id="email"
-										type="email"
-										autoComplete="email"
-										inputMode="email"
-										placeholder="you@email.com"
-										value={form.email}
-										onChange={(e) =>
-											setForm({ ...form, email: e.target.value })
-										}
-										onBlur={() => setTouched((t) => ({ ...t, email: true }))}
-										aria-invalid={touched.email && !!fieldErrors.email}
-										aria-describedby={
-											touched.email && fieldErrors.email
-												? "email-error"
-												: undefined
-										}
-										className="h-12 border-white/15 bg-white/10 pl-10 text-white placeholder:text-white/50 shadow-sm focus-visible:ring-gold/40"
-									/>
-								</div>
-								{touched.email && fieldErrors.email && (
-									<p
-										id="email-error"
-										className="text-sm text-red-200"
-										aria-live="polite"
-									>
-										{fieldErrors.email}
-									</p>
-								)}
-							</div>
-
-							<div className="space-y-2">
-								<Label htmlFor="password" className="text-white/85">
-									Password
-								</Label>
-								<div className="relative">
-									<Shield
-										aria-hidden="true"
-										className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/55"
-									/>
-									<Input
-										ref={passwordRef}
-										id="password"
-										type={showPassword ? "text" : "password"}
-										autoComplete="new-password"
-										placeholder="••••••••"
-										value={form.password}
-										onChange={(e) =>
-											setForm({ ...form, password: e.target.value })
-										}
-										onBlur={() => setTouched((t) => ({ ...t, password: true }))}
-										aria-invalid={touched.password && !!fieldErrors.password}
-										aria-describedby={
-											touched.password && fieldErrors.password
-												? "password-error"
-												: "password-hint"
-										}
-										className="h-12 border-white/15 bg-white/10 pl-10 pr-11 text-white placeholder:text-white/50 shadow-sm focus-visible:ring-gold/40"
-									/>
-									<button
-										type="button"
-										className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-white/70 hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-gold/50"
-										onClick={() => setShowPassword((v) => !v)}
-										aria-label={
-											showPassword ? "Hide password" : "Show password"
-										}
-									>
-										{showPassword ? (
-											<EyeOff className="h-4 w-4" aria-hidden="true" />
-										) : (
-											<Eye className="h-4 w-4" aria-hidden="true" />
-										)}
-									</button>
-								</div>
-								<p id="password-hint" className="text-xs text-white/60">
-									Use at least 8 characters.
-								</p>
-								{touched.password && fieldErrors.password && (
-									<p
-										id="password-error"
-										className="text-sm text-red-200"
-										aria-live="polite"
-									>
-										{fieldErrors.password}
-									</p>
-								)}
-							</div>
-
-							<div className="space-y-2">
-								<Label htmlFor="confirmPassword" className="text-white/85">
-									Confirm password
-								</Label>
-								<div className="relative">
-									<Shield
-										aria-hidden="true"
-										className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/55"
-									/>
-									<Input
-										ref={confirmPasswordRef}
-										id="confirmPassword"
-										type={showConfirmPassword ? "text" : "password"}
-										autoComplete="new-password"
-										placeholder="••••••••"
-										value={form.confirmPassword}
-										onChange={(e) =>
-											setForm({ ...form, confirmPassword: e.target.value })
-										}
-										onBlur={() =>
-											setTouched((t) => ({ ...t, confirmPassword: true }))
-										}
-										aria-invalid={
-											touched.confirmPassword && !!fieldErrors.confirmPassword
-										}
-										aria-describedby={
-											touched.confirmPassword && fieldErrors.confirmPassword
-												? "confirm-password-error"
-												: undefined
-										}
-										className="h-12 border-white/15 bg-white/10 pl-10 pr-11 text-white placeholder:text-white/50 shadow-sm focus-visible:ring-gold/40"
-									/>
-									<button
-										type="button"
-										className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-white/70 hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-gold/50"
-										onClick={() => setShowConfirmPassword((v) => !v)}
-										aria-label={
-											showConfirmPassword
-												? "Hide confirm password"
-												: "Show confirm password"
-										}
-									>
-										{showConfirmPassword ? (
-											<EyeOff className="h-4 w-4" aria-hidden="true" />
-										) : (
-											<Eye className="h-4 w-4" aria-hidden="true" />
-										)}
-									</button>
-								</div>
-								{touched.confirmPassword && fieldErrors.confirmPassword && (
-									<p
-										id="confirm-password-error"
-										className="text-sm text-red-200"
-										aria-live="polite"
-									>
-										{fieldErrors.confirmPassword}
-									</p>
-								)}
-							</div>
-
-							<Button
-								type="submit"
-								disabled={loading}
-								className="h-12 w-full rounded-2xl bg-gold text-charcoal shadow-lg shadow-black/20 hover:bg-gold/90"
-							>
-								{loading ? (
-									<span className="inline-flex items-center justify-center gap-2">
-										<Loader2
-											className="h-4 w-4 animate-spin"
-											aria-hidden="true"
-										/>
-										Creating account…
-									</span>
-								) : (
-									"Create account"
-								)}
-							</Button>
-						</form>
-
-						<div className="mt-6 space-y-3 text-center">
-							<p className="text-sm text-white/70">
-								Already have an account?{" "}
-								<Link
-									href={`/login?redirect=${encodeURIComponent(redirect)}`}
-									className="font-medium text-gold hover:underline"
-								>
-									Sign in
-								</Link>
-							</p>
-							<p className="text-xs text-white/60">
-								Need help?{" "}
-								<Link href="/contact" className="text-white/80 hover:underline">
-									Contact support
-								</Link>
-							</p>
-						</div>
+		<AuthShell
+			eyebrow="Start your next journey"
+			title="Create your account"
+			description="Save your plans, manage reservations, and enjoy a more personal stay."
+		>
+			<form className="space-y-4" onSubmit={submit}>
+				{error ? (
+					<div
+						className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
+						role="alert"
+					>
+						{error}
+					</div>
+				) : null}
+				<div className="space-y-2">
+					<Label htmlFor="name">Full name</Label>
+					<Input
+						id="name"
+						autoComplete="name"
+						required
+						minLength={2}
+						maxLength={100}
+						placeholder="Your name"
+						value={name}
+						onChange={(event) => setName(event.target.value)}
+						className="h-11"
+					/>
+				</div>
+				<div className="space-y-2">
+					<Label htmlFor="email">Email address</Label>
+					<Input
+						id="email"
+						type="email"
+						autoComplete="email"
+						inputMode="email"
+						required
+						maxLength={254}
+						placeholder="you@example.com"
+						value={email}
+						onChange={(event) => setEmail(event.target.value)}
+						className="h-11"
+					/>
+				</div>
+				<div className="space-y-2">
+					<Label htmlFor="password">Password</Label>
+					<div className="relative">
+						<Input
+							id="password"
+							type={showPassword ? "text" : "password"}
+							autoComplete="new-password"
+							required
+							minLength={8}
+							placeholder="At least 8 characters"
+							value={password}
+							onChange={(event) => setPassword(event.target.value)}
+							className="h-11 pr-12"
+						/>
+						<button
+							type="button"
+							className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+							onClick={() => setShowPassword((visible) => !visible)}
+							aria-label={showPassword ? "Hide password" : "Show password"}
+						>
+							{showPassword ? (
+								<EyeOff className="h-4 w-4" aria-hidden="true" />
+							) : (
+								<Eye className="h-4 w-4" aria-hidden="true" />
+							)}
+						</button>
+					</div>
+					<div className="h-1 overflow-hidden rounded-full bg-muted">
+						<div
+							className={`h-full transition-[width] ${
+								passwordStrength.width === "w-full"
+									? "bg-emerald-600"
+									: passwordStrength.width === "w-2/3"
+										? "bg-amber-500"
+										: "bg-destructive"
+							} ${passwordStrength.width}`}
+						/>
+					</div>
+					<p className="text-xs text-muted-foreground" aria-live="polite">
+						{passwordStrength.label}
+					</p>
+				</div>
+				<div className="space-y-2">
+					<Label htmlFor="confirmPassword">Confirm password</Label>
+					<div className="relative">
+						<Input
+							id="confirmPassword"
+							type={showConfirmation ? "text" : "password"}
+							autoComplete="new-password"
+							required
+							placeholder="Enter your password again"
+							value={confirmPassword}
+							onChange={(event) => setConfirmPassword(event.target.value)}
+							className="h-11 pr-12"
+						/>
+						<button
+							type="button"
+							className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+							onClick={() => setShowConfirmation((visible) => !visible)}
+							aria-label={
+								showConfirmation ? "Hide confirmation" : "Show confirmation"
+							}
+						>
+							{showConfirmation ? (
+								<EyeOff className="h-4 w-4" aria-hidden="true" />
+							) : (
+								<Eye className="h-4 w-4" aria-hidden="true" />
+							)}
+						</button>
 					</div>
 				</div>
+				<Button type="submit" className="h-11 w-full" disabled={loading}>
+					{loading ? (
+						<>
+							<Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+							Creating account…
+						</>
+					) : (
+						"Create account"
+					)}
+				</Button>
+			</form>
+			<div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+				<span className="h-px flex-1 bg-border" />
+				<span>OR</span>
+				<span className="h-px flex-1 bg-border" />
 			</div>
-
-			<style>{`
-				@media (prefers-reduced-motion: reduce) {
-					.auth-motion {
-						animation: none !important;
-					}
-				}
-				.auth-bg {
-					transform: scale(1.06);
-					animation: auth-bg-pan 18s ease-in-out infinite;
-					will-change: transform;
-				}
-				.auth-float {
-					animation: auth-float 10s ease-in-out infinite;
-					will-change: transform;
-				}
-				.auth-float--slow {
-					animation-duration: 12s;
-				}
-				.auth-float--reverse {
-					animation-direction: reverse;
-				}
-				@keyframes auth-bg-pan {
-					0% {
-						transform: scale(1.06) translate3d(0, 0, 0);
-					}
-					50% {
-						transform: scale(1.12) translate3d(-1.5%, -1%, 0);
-					}
-					100% {
-						transform: scale(1.06) translate3d(0, 0, 0);
-					}
-				}
-				@keyframes auth-float {
-					0%,
-					100% {
-						transform: translate3d(0, 0, 0);
-					}
-					50% {
-						transform: translate3d(0, -22px, 0);
-					}
-				}
-			`}</style>
-		</div>
+			<GoogleSignInButton onCredential={signUpWithGoogle} onError={setError} />
+			<p className="mt-6 text-center text-sm text-muted-foreground">
+				Already have an account?{" "}
+				<Link
+					href={`/login?redirect=${encodeURIComponent(redirect)}`}
+					className="font-medium text-primary underline-offset-4 hover:underline"
+				>
+					Sign in
+				</Link>
+			</p>
+		</AuthShell>
 	);
 }
 
@@ -513,9 +283,9 @@ export default function RegisterPage() {
 	return (
 		<Suspense
 			fallback={
-				<div className="min-h-screen pt-24 flex items-center justify-center bg-charcoal">
-					<div className="text-white">Loading...</div>
-				</div>
+				<main className="grid min-h-[calc(100dvh-5rem)] place-items-center bg-cream">
+					<p className="text-sm text-muted-foreground">Loading registration…</p>
+				</main>
 			}
 		>
 			<RegisterContent />
